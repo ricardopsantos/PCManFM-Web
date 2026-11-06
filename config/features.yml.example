@@ -1,0 +1,10 @@
+# Optional features: true (force on), false (hide), or auto (the default: on when the dependency answers).
+# A feature that is on but whose dependency is down is hidden anyway; the About box says why.
+# Copy to config/features.yml (or point PCMANFM_FEATURES at it).
+encrypt: auto          # age passphrase files via pyrage
+office: auto           # LibreOffice previews
+anydoc: auto
+unar: auto             # RAR / 7z
+video: auto            # ffmpeg posters
+heic: auto
+exif: auto             # exiftool

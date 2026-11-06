@@ -1,0 +1,4 @@
+[
+  { "path": "/home/you/Documents", "label": "Documents", "read": true, "write": true, "delete": true },
+  { "path": "/home/you/logs", "label": "Logs", "read": true, "write": false, "delete": false }
+]

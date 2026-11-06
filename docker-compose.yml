@@ -1,0 +1,19 @@
+# summary: Compose template for PCManFM-Web — loopback-only port, state under ${DOCKER_DATA}; add one bind mount per allowlisted folder.
+services:
+  pcmanfm-web:
+    build: .
+    container_name: pcmanfm-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9530:9530"
+    environment:
+      TZ: ${TZ}
+      PCMANFM_ALLOWED_HOSTS: ${PCMANFM_ALLOWED_HOSTS:-}
+    tmpfs:
+      - /tmp:size=2g,uid=1000,gid=1000,mode=1777
+    volumes:
+      - ./config:/app/config:ro
+      - ${DOCKER_DATA}/pcmanfm-web:/app/state
+      # One line per allowlisted folder, same path inside and outside the
+      # container; add ":ro" for folders without write permission.
+      # - /home/you/Documents:/home/you/Documents
