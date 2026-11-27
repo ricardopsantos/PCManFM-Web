@@ -1,17 +1,13 @@
 #!/usr/bin/env bash
-# summary: Installs PCManFM-Web from a clone: venv + dependencies, starter config (read-only home folder), a `pcmanfm-web` launcher in ~/.local/bin, and optionally (--service) a systemd user service; reports which optional tools are missing.
+# summary: Installs PCManFM-Web 2.0 from a clone: builds the Rust backend with cargo, starter config (read-only home folder), a `pcmanfm-web` launcher in ~/.local/bin, and optionally (--service) a systemd user service; reports which optional tools are missing.
 set -euo pipefail
 cd "$(dirname "$0")"
 here="$(pwd)"
 
-command -v python3 >/dev/null 2>&1 || { echo "error: python3 is required" >&2; exit 1; }
-python3 -c 'import venv, sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null \
-    || { echo "error: Python 3.10+ with the venv module is required (Debian: apt install python3-venv)" >&2; exit 1; }
+command -v cargo >/dev/null 2>&1 || { echo "error: cargo is required (https://rustup.rs, or Debian: apt install cargo)" >&2; exit 1; }
 
-echo "→ creating .venv and installing dependencies"
-python3 -m venv .venv
-.venv/bin/pip install -q --upgrade pip
-.venv/bin/pip install -q -r requirements.txt
+echo "→ building the backend (cargo build --release, a few minutes the first time)"
+cargo build --release --locked -q
 
 mkdir -p config state logs
 if [ ! -e config/folders.json ]; then
@@ -40,7 +36,8 @@ cat > "$bin/pcmanfm-web" <<LAUNCH
 #!/usr/bin/env bash
 cd "$here"
 export PCMANFM_STATE="\${PCMANFM_STATE:-$here/state}"
-exec "$here/.venv/bin/gunicorn" -b "\${PCMANFM_HOST:-127.0.0.1}:\${PCMANFM_PORT:-9530}" -w 2 --threads 4 --timeout 120 server:app
+export PCMANFM_CONFIG="\${PCMANFM_CONFIG:-$here/config/folders.json}" PCMANFM_FRONTEND_DIR="\${PCMANFM_FRONTEND_DIR:-$here}"
+exec "$here/target/release/pcmanfm-web"
 LAUNCH
 chmod +x "$bin/pcmanfm-web"
 echo "→ launcher: $bin/pcmanfm-web"
@@ -63,7 +60,7 @@ UNIT
 fi
 
 echo; echo "Optional tools (the matching features stay hidden without them):"
-for t in ffmpeg ffprobe unar exiftool soffice; do
+for t in ffmpeg ffprobe unar exiftool soffice heif-dec cwebp; do
     if command -v "$t" >/dev/null 2>&1; then echo "  ok       $t"; else echo "  missing  $t"; fi
 done
 echo "  (Debian/Raspberry Pi OS: sudo apt install ffmpeg unar libimage-exiftool-perl libreoffice-writer-nogui)"

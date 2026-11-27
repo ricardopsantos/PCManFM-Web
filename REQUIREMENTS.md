@@ -18,20 +18,24 @@ one-line stub here; its text goes in the private deploy files, not shipped.
 
 | File | Area | Entries |
 |---|---|---|
-| [`requirements/security-and-deployment.md`](requirements/security-and-deployment.md) | Security boundary, denylist, request guards, deployments. | 14 |
-| [`requirements/platform.md`](requirements/platform.md) | Cross-cutting later-phase behaviour: install, feature switches, limits, logging, hooks, deep dives 3 and 4. | 141 |
-| [`requirements/browsing-and-files.md`](requirements/browsing-and-files.md) | Listing, reading, search, file operations, trash, whole-home scale, phone moves and uploads. | 29 |
+| [`requirements/security-and-deployment.md`](requirements/security-and-deployment.md) | Security boundary, denylist, request guards, deployments. | 21 |
+| [`requirements/platform.md`](requirements/platform.md) | Cross-cutting later-phase behaviour: install, feature switches, limits, logging, hooks, deep dives 3 and 4. | 143 |
+| [`requirements/browsing-and-files.md`](requirements/browsing-and-files.md) | Listing, reading, search, file operations, trash, whole-home scale, phone moves and uploads. | 30 |
 | [`requirements/interface-and-navigation.md`](requirements/interface-and-navigation.md) | Menus, toolbar, views, filter bar, Quick Open, path bar, emblems. | 15 |
-| [`requirements/previews-and-viewers.md`](requirements/previews-and-viewers.md) | Previews, archives, encryption, links and sharing, the viewer, inspection tools. | 32 |
+| [`requirements/previews-and-viewers.md`](requirements/previews-and-viewers.md) | Previews, archives, encryption, links and sharing, the viewer, inspection tools. | 36 |
 | [`requirements/photo-tools.md`](requirements/photo-tools.md) | Rotate, capture-date sort and rename, Live Photos, junk cleanup. | 8 |
 | [`requirements/deep-dive-fixes.md`](requirements/deep-dive-fixes.md) | Bugs fixed by the 2026-10-12 review. | 20 |
 
 ## Number → file
 
-- `security-and-deployment.md`: R1–R9, R26, R32–R33, R89–R90
-- `platform.md`: R118–R247, R448–R463, R465–R468
-- `browsing-and-files.md`: R10–R25, R97–R105, R110–R113
+- `security-and-deployment.md`: R1–R9, R26, R32–R33, R89–R90, R469–R471, R473–R476
+- `platform.md`: R118–R247, R448–R463, R465–R468, R479–R480, R484–R495
+- `browsing-and-files.md`: R10–R25, R97–R105, R110–R113, R477, R481, R496
 - `interface-and-navigation.md`: R27–R31, R91–R96, R114–R117
-- `previews-and-viewers.md`: R54–R80, R106–R109, R464
+- `previews-and-viewers.md`: R54–R80, R106–R109, R464, R472, R478, R482, R483
 - `photo-tools.md`: R81–R88
 - `deep-dive-fixes.md`: R34–R53
+
+## Dev run script (2026-11-09)
+
+- **buildAndRun.sh.** The repo root has `buildAndRun.sh`: it installs what is missing and runs the app from the repo in the foreground on the shared dev/test port **9700**, bound to 127.0.0.1. Port 9700 is reserved for tests and development on every machine and no deployed app may use it. It keeps its venv and dev data (a throw-away folder list and files) in `~/.cache/buildAndRun/<app>`, never live data and never the repo, refuses to start if the port is taken, and `stop` / `reset` / `--help` exist. Verified by starting the script and getting an HTTP answer on :9700.

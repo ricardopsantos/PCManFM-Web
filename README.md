@@ -5,7 +5,7 @@ aims to be a light, simple file manager you reach from any browser, built to run
 Linux machines.
 
 Same window layout as the desktop one: menu bar, toolbar, tabs, side pane, four folder views (icons, thumbnails,
-compact, list) and a status bar. It works on a phone too. It is one Flask file plus one HTML page: no build step and
+compact, list) and a status bar. It works on a phone too. It is one Rust binary plus one HTML page: no frontend build step and
 no database.
 
 ![PCManFM-Web showing a folder of photos](documents/images/02-photos-thumbnails.png)
@@ -68,26 +68,26 @@ why.
 | Video posters and conversion | `ffmpeg`, `ffprobe` |
 | RAR / 7z | `unar`, `lsar` |
 | Photo metadata tools | `exiftool` |
-| HEIC photos | `pillow-heif` (in `requirements.txt`) |
-| Encrypt / Decrypt | `pyrage` (in `requirements.txt`): age passphrase files, `.tar.age` |
+| HEIC photos | `heif-dec`, `heif-enc` (libheif-examples) |
+| Encrypt / Decrypt | built in: the `.crypt.tar` format v6 (AES-256 + PBKDF2 + HMAC), passphrase typed each time; old `.tar.age` files still decrypt |
 
 ```yaml
 # config/features.yml: true, false or auto (the default)
 encrypt: auto
 ```
 
-The Docker image installs the first four tools. Build without LibreOffice (about 1 GB smaller) with
+The Docker image installs all of these tools. Build without LibreOffice (about 1 GB smaller) with
 `--build-arg WITH_OFFICE=0`.
 
 ## Install
 
-One line (needs `git` and Python 3.10+; installs into `~/PCManFM-Web`, change it with `PCMANFM_DIR`):
+One line (needs `git` and Rust's `cargo`, from https://rustup.rs or `apt install cargo`; installs into `~/PCManFM-Web`, change it with `PCMANFM_DIR`):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ricardopsantos/PCManFM-Web/main/bootstrap-install.sh | bash
 ```
 
-It makes a virtualenv, writes a starter config and adds a `pcmanfm-web` command. It asks one question first:
+It builds the backend (a few minutes the first time), writes a starter config and adds a `pcmanfm-web` command. It asks one question first:
 
 ```
 Home folder mode [R/w]:
@@ -102,10 +102,10 @@ optional tools are missing. Then run `pcmanfm-web` and open http://127.0.0.1:953
 ## Run from a clone
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+cargo build --release                                  # needs Rust (https://rustup.rs)
 cp config/folders.json.example config/folders.json     # then edit it
 cp config/features.yml.example config/features.yml     # optional
-.venv/bin/python server.py                              # http://127.0.0.1:9530
+./target/release/pcmanfm-web                            # http://127.0.0.1:9530
 ```
 
 With Docker, add one bind mount per allowlisted folder to `docker-compose.yml` (same path inside and out), then
@@ -153,20 +153,25 @@ The full table (scan budgets, worker counts, size caps) and the allowlist rules 
 
 ## Layout
 
-- `server.py`: the whole backend, one Flask app.
+- `src/`: the backend, one Rust binary (Axum on Tokio); `Cargo.toml` holds the version. See [docs/RUST.md](docs/RUST.md).
 - `index.html`: the whole frontend, plain JavaScript, no build step.
 - `config/`: the allowlist and feature switches (your copies are not in git). `state/`: bookmarks and caches.
-- `icons/`: home-screen icons, drawn by `icons/make.py`. `tests/`: the pytest suite and the browser smoke test.
+- `icons/`: home-screen icons, drawn by `icons/make.py`. `tests/`: compatibility, race and browser tests, and repo checks.
 
 How the pieces fit is in [documents/ARCHITECTURE.md](documents/ARCHITECTURE.md).
 
 ## Tests
 
 ```bash
-.venv/bin/python -m pytest -q          # backend
-.venv/bin/python tests/ui_smoke.py     # frontend, headless Chromium, desktop and phone width
-git config core.hooksPath .githooks    # run them automatically, once per clone
+cargo test --release                   # backend
+python3 -m pytest -q                   # repo checks (docs, deploy config, requirements)
+python3 tests/ui_smoke.py              # frontend, headless Chromium, desktop and phone width
+python3 tests/race.py                  # 16 concurrent clients on the same names
+python3 tests/disk_report.py           # R481 Disk Report on a scratch tree
 ```
+
+The maintainer's clone runs these from git hooks before each commit and push (R119); the hooks are not in the
+public repo.
 
 ## Other documents
 
@@ -187,9 +192,18 @@ Everything except this README is in [documents/](documents/), apart from the fil
 The README, the architecture page and the requirements must match the code. A change in behaviour ships with its doc
 update in the same commit.
 
+## AI disclosure
+
+Parts of this project were written with the assistance of AI coding agents
+(Claude Code). All changes are reviewed by the maintainer, who is responsible
+for the code. This is the single place that fact is disclosed; it is
+deliberately kept out of the commit history.
+
 ## Credits and licence
 
+See [CREDITS.md](CREDITS.md) for the projects this builds on.
+
 MIT, see [LICENSE](LICENSE). The same list is in **Help > About**. Modelled on PCManFM (GPL-2.0; no code taken).
-Built on Flask and Werkzeug (BSD-3-Clause), Gunicorn (MIT), Pillow (MIT-CMU), pillow-heif (BSD-3-Clause), Markdown
-(BSD-3-Clause), Pygments (BSD-2-Clause), Requests (Apache-2.0), PyYAML (MIT) and firecrawl-anydoc (MIT). The container
-also uses FFmpeg (LGPL/GPL), LibreOffice (MPL-2.0), unar (LGPL-2.1+) and ExifTool (Artistic/GPL) as separate programs.
+Built on Axum, Tokio and Hyper (MIT), Serde, image, syntect and two-face, age, zip, tar and flate2 (MIT / Apache-2.0),
+pulldown-cmark (MIT), rusqlite with SQLite (MIT / public domain) and anydoc (MIT). The container also uses FFmpeg (LGPL/GPL),
+LibreOffice (MPL-2.0), unar (LGPL-2.1+), libheif (LGPL-3.0) and ExifTool (Artistic/GPL) as separate programs.

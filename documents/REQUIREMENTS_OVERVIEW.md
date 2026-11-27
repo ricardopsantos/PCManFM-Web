@@ -1,7 +1,7 @@
 # PCManFM-Web requirements overview
 
 PCManFM-Web is a web version of the PCManFM file manager: light, simple, and built to run on a Raspberry Pi and other
-small Linux machines. It runs anywhere Python 3.10+ and a browser do.
+small Linux machines. Since 2.0 it is one Rust binary: it builds with `cargo` on Linux, and any browser can use it.
 
 This page is a short map of the requirement groups. Each rule is testable and has a test named after its number in
 `tests/`; the history is in [CHANGELOG_TECHNICAL.md](CHANGELOG_TECHNICAL.md) and the shape of the code in

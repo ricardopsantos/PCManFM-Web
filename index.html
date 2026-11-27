@@ -7,6 +7,7 @@
 <link rel="manifest" href="/manifest.json" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="/icons/icon-180.png">
 <meta name="theme-color" content="#2b2d31">
+<meta name="webmacdown-port" content="9561">
 <meta name="apple-mobile-web-app-title" content="Files">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%235b8fc7' d='M4 10h15l4 5h21v25H4z'/%3E%3Cpath fill='%2386b4e3' d='M4 18h40v22H4z'/%3E%3C/svg%3E">
 <style>
@@ -163,7 +164,24 @@ dialog.sized .viewer{overflow:auto}
 .props{display:grid;grid-template-columns:auto 1fr;gap:var(--sp-half) var(--sp)}
 .props dt{color:var(--dim);text-align:right}
 .props dd{margin:0;overflow-wrap:anywhere}
-#ed textarea{font:var(--fs-mono)/1.4 var(--font-mono);width:min(86vw,820px);height:62vh;resize:none;white-space:pre;tab-size:4}
+#ed textarea{font:var(--edsz,var(--fs-mono))/1.4 var(--font-mono);width:100%;height:100%;resize:none;white-space:pre;tab-size:4;border:0;background:transparent;border-radius:0;padding:4px 8px;box-sizing:border-box;position:relative;outline:none}
+.edroot{width:min(86vw,820px)}
+.edbox{display:flex;height:calc(62vh - 90px);border:1px solid var(--line);border-radius:var(--r-sm);background:var(--view);overflow:hidden}
+.edpane{position:relative;flex:1;min-width:0}
+.edgut{margin:0;padding:4px 8px 32px;font:var(--edsz,var(--fs-mono))/1.4 var(--font-mono);text-align:right;color:var(--dim);overflow:hidden;user-select:none;border-right:1px solid var(--line);background:color-mix(in srgb,var(--view) 94%,var(--dim));flex:0 0 auto;box-sizing:content-box}
+.edbox.wrap .edgut,.edbox.wrap .edcur{display:none}
+.edcur{position:absolute;left:0;right:0;background:color-mix(in srgb,var(--accent) 10%,transparent);pointer-events:none}
+.edtools,.edfind{display:flex;flex-wrap:wrap;gap:var(--sp-half);align-items:center;margin-bottom:var(--sp-half)}
+.edfind[hidden]{display:none}
+.edfind label{display:flex;gap:var(--sp-half);align-items:center;margin:0}
+.edin{padding:4px 8px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--view)}
+.btn.tiny{padding:0 8px;min-width:0;font-size:var(--fs-secondary)}
+.btn.tiny.on{background:var(--accent);color:var(--accent-fg)}
+.edcount{color:var(--dim);font-size:var(--fs-secondary)}
+.edstatus{display:flex;gap:var(--sp);align-items:center;margin-top:var(--sp-half);color:var(--dim);font-size:var(--fs-secondary);flex-wrap:wrap}
+.edstatus .spacer{flex:1}
+.edlink{background:none;border:0;color:inherit;cursor:pointer;text-decoration:underline dotted;padding:0}
+.eddirty{color:var(--accent);font-weight:600}
 .viewer{background:#111;display:flex;align-items:center;justify-content:center;padding:0;min-height:120px}
 .viewer img,.viewer video{max-width:min(94vw,900px);max-height:74vh;display:block}
 .viewer .wait{position:absolute;color:#ddd;padding:var(--sp-half) var(--sp);text-align:center;max-width:80%;pointer-events:none}
@@ -185,7 +203,10 @@ dialog.sized .viewer{overflow:auto}
   .codebox,.tablebox,iframe.doc,.vcards{width:100%;height:calc(100dvh - 240px);min-height:160px}
   .tablebox,.vcards{height:auto;max-height:calc(100dvh - 240px)}
   .viewer img,.viewer video{max-width:100%;max-height:calc(100dvh - 240px)}
-  #ed textarea{width:100%;height:calc(100dvh - 240px)}
+  #ed textarea{width:100%}
+  .edbox{height:calc(100dvh - 330px)}
+  .edroot{width:100%}
+  #ed .edgut{font-size:16px}
 }
 .docwrap{position:relative}
 .docwrap .wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);background:var(--view);border-radius:var(--r-sm);text-align:center;padding:var(--sp)}
@@ -284,6 +305,10 @@ pre.log{margin:0;padding:var(--sp-half);font:var(--fs-mono)/1.45 var(--font-mono
   .si{min-height:44px}
   .df .btn{min-height:44px}
 }
+/* Design Language v1.25: a select draws its own arrow, 12 px from the border */
+select:not([multiple]):not([size]){appearance:none;-webkit-appearance:none;padding-right:32px;background-repeat:no-repeat;background-size:5px 6px;background-position:right 17px center,right 12px center;background-image:linear-gradient(to top right,transparent 50%,currentColor 50%),linear-gradient(to top left,transparent 50%,currentColor 50%)}
+/* the same arrow where an id rule sets its own padding and background */
+#filterbar select,#sidemode{padding-right:32px;background-repeat:no-repeat;background-size:5px 6px;background-position:right 17px center,right 12px center;background-image:linear-gradient(to top right,transparent 50%,currentColor 50%),linear-gradient(to top left,transparent 50%,currentColor 50%)}
 </style>
 </head>
 <body>
@@ -560,7 +585,7 @@ const defaults = {view: 'icon', hidden: false, sort: 'name', desc: false, folder
 let prefs = {...defaults};
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('pcmanfm-web') || '{}')); } catch (e) { /* private mode */ }
 function savePrefs() { try { localStorage.setItem('pcmanfm-web', JSON.stringify(prefs)); } catch (e) { /* ignore */ } }
-let feat = {}, encMode = null, folders = [], favorites = [], pinned = [], tabs = [], cur = 0, clip = null, selMode = false, anchor = -1;
+let feat = {}, encFormat = null, folders = [], favorites = [], pinned = [], tabs = [], cur = 0, clip = null, selMode = false, anchor = -1;
 const tab = () => tabs[cur];
 const visibleRoots = () => folders.filter(f => !folders.some(o => o !== f && f.path.startsWith(o.path + '/')));
 function entryFor(path) {
@@ -1374,6 +1399,7 @@ const MENUS = {
     {label: 'Undo Rename by Date…', disabled: !feat.exif, run: undoRenameByDate},
     {label: 'Clean Up Junk Files…', danger: true, disabled: !isReal(tab().path) || !can(tab().path, 'delete'), run: cleanupJunk},
     {label: 'Contents by Size…', disabled: !isReal(tab().path), run: () => folderSizes(tab().path)},
+    {label: 'Disk Report…', disabled: !isReal(tab().path), run: () => diskReport(tab().path)},
     {label: 'Last Upload Result…', disabled: !UPLOAD.last, run: () => uploadResult(UPLOAD.last)},
     ...(feat.webmacdown === false ? [] : ['-', {label: 'Editor Tokens…', run: editorTokens}]),
     '-', {label: 'Empty Trash Can', danger: true, run: emptyTrash}, {label: 'Clear Thumbnail Cache', run: async () => { const tk = task('Clearing the thumbnail cache…', false); let d; try { d = await api('DELETE', '/api/thumb-cache'); } finally { tk.done(); } toast(d.cleared + ' thumbnails cleared'); }}],
@@ -1786,7 +1812,9 @@ async function emptyTrash() {
   const tk = task('Emptying the trash can…', false);
   let d;
   try { d = await api('DELETE', '/api/trash'); } finally { tk.done(); }
-  toast(d.purged + ' item' + (d.purged === 1 ? '' : 's') + ' deleted');
+  const kept = d.kept ? '; ' + d.kept + ' kept: the folder they came from does not allow delete' : '';
+  const failed = d.failed ? '; ' + d.failed + ' could not be deleted' : '';
+  toast(d.purged + ' item' + (d.purged === 1 ? '' : 's') + ' deleted' + kept + failed, !!d.failed);
   if (tab().path === TRASH) await reload();
 }
 // Items picked from search results can sit in different folders; then the server is sent full paths.
@@ -1832,14 +1860,41 @@ async function extract(it, flatten) {
   toast(d.extracted + ' file' + (d.extracted === 1 ? '' : 's') + ' extracted');
   await go(tab().path, {keepHist: true, select: baseName(d.path)});
 }
-// Local age mode: the server holds no key, so the visitor types the passphrase (twice when making a file).
-async function askPassphrase(title, confirm) {
-  const a = h('input', {type: 'password', autocomplete: 'new-password', placeholder: 'Passphrase (8+ characters)', style: 'width:100%'});
-  const b = confirm ? h('input', {type: 'password', autocomplete: 'new-password', placeholder: 'Repeat passphrase', style: 'width:100%;margin-top:8px'}) : null;
-  const ok = await dialog(title, h('div', {style: 'min-width:260px'}, a, b), [{label: 'Cancel', value: false},
-    {label: title, primary: true, run: () => {
-      if (a.value.length < 8) { toast('Use at least 8 characters', true); return false; }
-      if (b && a.value !== b.value) { toast('The two passphrases differ', true); return false; }
+// Encryption runs inside this app, in the .crypt.tar format (src/api/cryptfmt.rs): the visitor types the passphrase,
+// twice when making a file. The server keeps no copy of it. encFormat is the format version the server writes.
+const CRYPT_METHOD = v => '.crypt.tar format v' + v + ': AES-256-CBC encryption, the key stretched from your passphrase with '
+  + 'PBKDF2-HMAC-SHA256 (600,000 rounds), and an HMAC-SHA256 seal that catches a wrong passphrase or a changed file.';
+function strength(pw) {
+  const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter(r => r.test(pw)).length;
+  const score = pw.length < 8 ? 0 : pw.length >= 20 ? 3 : pw.length >= 14 ? (kinds >= 2 ? 3 : 2) : pw.length >= 10 && kinds >= 3 ? 2 : 1;
+  return [['Too short: at least 8 characters', 'var(--danger, #c33)'], ['Weak: a longer phrase is safer', '#c80'], ['Good', '#3a3'], ['Strong', '#2a7']][score];
+}
+async function askPassphrase(making, what, outName) {
+  const field = ph => h('input', {type: 'password', autocomplete: making ? 'new-password' : 'current-password', placeholder: ph, style: 'width:100%;margin-top:6px', spellcheck: 'false'});
+  const a = field(making ? 'Passphrase (8+ characters)' : 'Passphrase'), b = making ? field('Repeat the passphrase') : null;
+  if (!isMobile()) a.setAttribute('autofocus', '');
+  const meter = h('div', {style: 'font-size:12px;min-height:16px;margin-top:4px'}), err = h('div', {style: 'font-size:12px;min-height:16px;color:var(--danger, #c33)'});
+  const show = h('input', {type: 'checkbox', onchange: () => { for (const x of [a, b]) if (x) x.type = show.checked ? 'text' : 'password'; }});
+  const check = () => {
+    err.textContent = '';
+    if (!making) return;
+    const [t, c] = strength(a.value); meter.textContent = a.value ? t : ''; meter.style.color = c;
+    if (b.value && a.value !== b.value) err.textContent = 'The two passphrases differ';
+  };
+  for (const x of [a, b]) if (x) x.addEventListener('input', check);
+  const small = t => h('div', {style: 'font-size:12px;opacity:.8;margin-top:8px;line-height:1.4'}, t);
+  const body = h('div', {style: 'max-width:440px;min-width:280px'},
+    h('div', {style: 'white-space:pre-wrap'}, making ? 'Encrypt ' + what + ' into "' + outName + '" in this folder. The originals are kept.' : 'Decrypt "' + what + '" into this folder.'),
+    a, b, meter, h('label', {style: 'display:block;font-size:13px'}, show, ' Show passphrase'), err,
+    h('details', {style: 'margin-top:6px'}, h('summary', {style: 'cursor:pointer;font-size:13px'}, 'How it is encrypted'),
+      small(CRYPT_METHOD(encFormat || 6)),
+      small('It all happens here, inside PCManFM on this server: the files and the passphrase go to no other app or service, and the passphrase is not stored.'),
+      small(making ? 'Any tool that reads the .crypt.tar format opens it with the same passphrase. Nobody can open it without the passphrase, us included: if it is lost, so are the files.'
+        : 'Reads .crypt.tar archives (format v2 to v6) and the .tar.age files older versions of PCManFM made.')));
+  const ok = await dialog(making ? 'Encrypt' : 'Decrypt', body, [{label: 'Cancel', value: null},
+    {label: making ? 'Encrypt' : 'Decrypt', primary: true, run: () => {
+      if (a.value.length < 8) { err.textContent = making ? 'Use at least 8 characters' : 'Passphrases are at least 8 characters'; a.focus(); return false; }
+      if (b && a.value !== b.value) { err.textContent = 'The two passphrases differ'; b.focus(); return false; }
       return true;
     }}]);
   return ok ? a.value : null;
@@ -1848,9 +1903,9 @@ async function encrypt() {
   const sel = selected();
   if (!sel.length) return;
   const what = sel.length === 1 ? '"' + sel[0].name + '"' : sel.length + ' selected items';
-  let passphrase;
-  if (encMode === 'age') { passphrase = await askPassphrase('Encrypt', true); if (!passphrase) return; }
-  else if (!await confirmBox('Encrypt', 'Encrypt ' + what + ' into a .crypt.tar file saved in this folder?\nThe originals are kept.', 'Encrypt')) return;
+  const stem = sel.length === 1 ? (sel[0].is_dir || !/.\.[^.]+$/.test(sel[0].name) ? sel[0].name : sel[0].name.replace(/\.[^.]+$/, '')) : baseName(dirName(sel[0].path)) + '-selection';
+  const passphrase = await askPassphrase(true, what, stem + '.crypt.tar');
+  if (!passphrase) return;
   const tk = task('Encrypting… a big selection takes a while', false);
   let d;
   try { d = await api('POST', '/api/encrypt', {json: {...(sel.length === 1 ? {path: sel[0].path} : mixedFolders(sel) ? {paths: sel.map(i => i.path)} : {path: dirName(sel[0].path), names: sel.map(i => i.name)}), passphrase}}); } finally { tk.done(); }
@@ -1858,8 +1913,8 @@ async function encrypt() {
   await go(tab().path, {keepHist: true, select: d.name});
 }
 async function decrypt(it) {
-  let passphrase;
-  if (/\.tar\.age$/i.test(it.name)) { passphrase = await askPassphrase('Decrypt', false); if (!passphrase) return; }
+  const passphrase = await askPassphrase(false, it.name);
+  if (!passphrase) return;
   const tk = task('Decrypting… a big file takes a while', false);
   let d;
   try { d = await api('POST', '/api/decrypt', {json: {path: it.path, passphrase}}); } finally { tk.done(); }
@@ -1980,7 +2035,7 @@ function openItem(it, inNewTab) {
   if (it.is_dir) return inNewTab ? newTab(it.path) : go(it.path);
   if (isCrypt(it)) {
     if (!feat.encrypt) return toast('Decryption is not set up on this server', true);
-    return confirmBox(it.name, 'Decrypt this file into this folder?', 'Decrypt').then(ok => ok && decrypt(it).catch(fail));
+    return decrypt(it).catch(fail);
   }
   if (it.media === 'pdf') return showFile(it, viewPdf);
   if (it.media === 'archive') return viewArchive(it);
@@ -2143,7 +2198,9 @@ async function editorTokens() {
 }
 // R195: WebMacDown (this host, port 9561) edits the text files it supports. It is probed ahead of time, so the Edit click
 // can open its tab at once (a browser drops a window.open that waits for an answer); any failure leaves the built-in editor.
-const wmd = {base: location.protocol + '//' + location.hostname + ':9561', exts: null};
+// R479: the server writes its PCMANFM_WEBMACDOWN_PORT into the meta tag, the same port its CSP allows.
+const wmdPort = (document.querySelector('meta[name="webmacdown-port"]') || {}).content || '9561';
+const wmd = {base: location.protocol + '//' + location.hostname + ':' + wmdPort, exts: null};
 async function probeWmd() {
   if (feat.webmacdown === false) { wmd.exts = null; return; }   // switched off in features.yml
   try {
@@ -2352,6 +2409,197 @@ async function findDuplicates() {
   await dialog('Find Duplicate Files', [h('div', {style: 'max-width:420px;margin-bottom:var(--sp-half)'}, 'Looks for files with identical content inside ' + titleOf(root) + ' and below. Nothing is removed until you tick copies and press Move Selected to Trash.'),
     h('label', {}, 'Ignore files smaller than'), min, out], [{label: 'Close'}, find, del]);
 }
+// ---- Text editor chrome (R472): line numbers, current line, status bar, undo/redo, find and replace, go to line,
+// indent/outdent, auto-indent, line commands, comment toggle, word wrap, text size and tab width. The edits go through
+// execCommand('insertText') so the browser's own undo stack keeps working; the fallback is setRangeText.
+const ED_COMMENT = {py: '#', sh: '#', bash: '#', zsh: '#', yml: '#', yaml: '#', conf: '#', cfg: '#', toml: '#', env: '#', rb: '#', pl: '#', r: '#', mk: '#', ini: ';',
+  js: '//', mjs: '//', ts: '//', c: '//', h: '//', cpp: '//', hpp: '//', java: '//', go: '//', rs: '//', php: '//', swift: '//', kt: '//', sql: '--', lua: '--'};
+function editorKit(ta, o) {
+  const {writable, name, eol, isDirty} = o;
+  const EDSTEPS = [-2, -1, 0, 1, 2, 3, 4, 6];
+  const ext = (name.match(/\.([^.]+)$/) || [])[1] || '', cmt = ED_COMMENT[ext.toLowerCase()] || (/^(Makefile|Dockerfile)$/.test(name) ? '#' : '');
+  const lineH = () => parseFloat(getComputedStyle(ta).lineHeight) || 20;
+  const padTop = () => parseFloat(getComputedStyle(ta).paddingTop) || 0;
+  const gut = h('pre', {class: 'edgut', 'aria-hidden': 'true'}), cl = h('div', {class: 'edcur'});
+  const box = h('div', {class: 'edbox'}, gut, h('div', {class: 'edpane'}, cl, ta));
+  const mkBtn = (label, title, run) => h('button', {type: 'button', class: 'btn tiny', title, onclick: e => { e.preventDefault(); run(); }}, label);
+  // --- numbers and the current line
+  let nLines = 0;
+  const countLines = v => { let n = 1, i = -1; while ((i = v.indexOf('\n', i + 1)) !== -1) n++; return n; };
+  const paint = () => {
+    const n = countLines(ta.value);
+    if (n !== nLines) { nLines = n; const a = new Array(n); for (let i = 0; i < n; i++) a[i] = i + 1; gut.textContent = a.join('\n'); gut.style.width = (String(n).length + 2) + 'ch'; }
+    gut.scrollTop = ta.scrollTop; place(); status();
+  };
+  const lineOf = pos => countLines(ta.value.slice(0, pos)) - 1;
+  const place = () => { cl.style.top = (padTop() + lineOf(ta.selectionStart) * lineH() - ta.scrollTop) + 'px'; cl.style.height = lineH() + 'px'; };
+  // --- status bar
+  const pos = h('span', {}), sel = h('span', {}), tot = h('span', {}), dirty = h('span', {class: 'eddirty'}, '');
+  const tabBtn = h('button', {type: 'button', class: 'edlink', title: 'Width of a tab character', onclick: () => { prefs.edTab = ({2: 4, 4: 8}[prefs.edTab] || 2); savePrefs(); applyPrefs(); }});
+  const status = () => {
+    const s = ta.selectionStart, e = ta.selectionEnd, v = ta.value, ls = v.lastIndexOf('\n', s - 1) + 1;
+    pos.textContent = 'Ln ' + (lineOf(s) + 1) + ', Col ' + (s - ls + 1);
+    sel.textContent = e > s ? e - s + ' selected' + (v.slice(s, e).includes('\n') ? ' (' + countLines(v.slice(s, e)) + ' lines)' : '') : '';
+    tot.textContent = nLines.toLocaleString() + ' lines · ' + v.length.toLocaleString() + ' chars';
+    dirty.textContent = writable && isDirty() ? 'Unsaved changes' : '';
+  };
+  const bar = h('div', {class: 'edstatus'}, pos, sel, h('span', {class: 'spacer'}), tot, h('span', {}, eol), tabBtn, dirty);
+  // --- edits that keep the undo stack
+  const put = (a, b, text, selA, selB) => {
+    ta.focus(); ta.setSelectionRange(a, b);
+    let ok = false;
+    try { ok = text === '' ? (a === b || document.execCommand('delete')) : document.execCommand('insertText', false, text); } catch (e) { ok = false; }
+    if (!ok) { ta.setRangeText(text, a, b, 'end'); ta.dispatchEvent(new Event('input', {bubbles: true})); }
+    if (selA != null) ta.setSelectionRange(selA, selB == null ? selA : selB);
+  };
+  const lines = () => {   // the whole lines the selection touches
+    const v = ta.value, s = ta.selectionStart, e = ta.selectionEnd, ls = v.lastIndexOf('\n', s - 1) + 1;
+    const end = e > s && v[e - 1] === '\n' ? e - 1 : e;
+    let le = v.indexOf('\n', end); if (le < 0) le = v.length;
+    return {ls, le, s, e, text: v.slice(ls, le)};
+  };
+  const tabw = () => prefs.edTab || 4;
+  const indent = () => { const L = lines(), t = L.text.split('\n').map(x => '\t' + x).join('\n'); put(L.ls, L.le, t, L.s + 1, L.e + t.split('\n').length); };
+  const outdent = () => {
+    const L = lines(); let first = 0, total = 0;
+    const t = L.text.split('\n').map((x, i) => { const m = x.match(new RegExp('^(\t| {1,' + tabw() + '})')); const k = m ? m[0].length : 0; if (i === 0) first = k; total += k; return x.slice(k); }).join('\n');
+    if (!total) return;
+    put(L.ls, L.le, t, Math.max(L.ls, L.s - first), L.e - total);
+  };
+  const dup = () => { const L = lines(); put(L.le, L.le, '\n' + L.text, L.s + L.text.length + 1, L.e + L.text.length + 1); };
+  const delLines = () => {
+    const L = lines(), v = ta.value;
+    if (L.le < v.length) put(L.ls, L.le + 1, '', L.ls); else if (L.ls > 0) put(L.ls - 1, L.le, '', L.ls - 1); else put(0, v.length, '', 0);
+  };
+  const move = dir => {
+    const L = lines(), v = ta.value;
+    if (dir < 0) {
+      if (L.ls === 0) return;
+      const ps = v.lastIndexOf('\n', L.ls - 2) + 1, prev = v.slice(ps, L.ls - 1);
+      put(ps, L.le, L.text + '\n' + prev, L.s - prev.length - 1, L.e - prev.length - 1);
+    } else {
+      if (L.le >= v.length) return;
+      let ne = v.indexOf('\n', L.le + 1); if (ne < 0) ne = v.length;
+      const next = v.slice(L.le + 1, ne);
+      put(L.ls, ne, next + '\n' + L.text, L.s + next.length + 1, L.e + next.length + 1);
+    }
+  };
+  const comment = () => {
+    if (!cmt) { toast('No comment style known for .' + (ext || 'this file')); return; }
+    const L = lines(), rows = L.text.split('\n'), live = rows.filter(r => r.trim());
+    const on = live.length && live.every(r => r.trimStart().startsWith(cmt));
+    const ind = Math.min(...live.map(r => r.length - r.trimStart().length), 1e9);
+    const out = rows.map(r => !r.trim() ? r : on ? r.replace(cmt + ' ', '').replace(cmt, '') : r.slice(0, ind) + cmt + ' ' + r.slice(ind));
+    put(L.ls, L.le, out.join('\n'), L.ls, L.ls + out.join('\n').length);
+  };
+  const enter = () => {
+    const v = ta.value, s = ta.selectionStart, ls = v.lastIndexOf('\n', s - 1) + 1, ind = (v.slice(ls, s).match(/^[ \t]*/) || [''])[0];
+    const open = '{[('.includes(v[s - 1] || '#') && v[s - 1], close = open && {'{': '}', '[': ']', '(': ')'}[open];
+    if (open && v[s] === close) { put(ta.selectionStart, ta.selectionEnd, '\n' + ind + '\t\n' + ind, s + ind.length + 2); return; }
+    put(ta.selectionStart, ta.selectionEnd, '\n' + ind + (open ? '\t' : ''));
+  };
+  const show = at => {   // bring a position into view, away from the edges
+    const top = padTop() + lineOf(at) * lineH();
+    if (top < ta.scrollTop + lineH() || top > ta.scrollTop + ta.clientHeight - 2 * lineH()) ta.scrollTop = Math.max(0, top - ta.clientHeight / 2);
+    gut.scrollTop = ta.scrollTop;
+  };
+  // --- go to line
+  const goIn = h('input', {type: 'number', min: 1, class: 'edin', 'aria-label': 'Line number', style: 'width:6em'});
+  const goBar = h('div', {class: 'edfind', hidden: true}, h('label', {}, 'Go to line ', goIn), mkBtn('Go', 'Jump to this line', () => goLine()), mkBtn('Close', 'Close', () => hideBars()));
+  const goLine = () => {
+    const n = Math.max(1, Math.min(nLines, parseInt(goIn.value, 10) || 1)), v = ta.value; let at = 0;
+    for (let i = 1; i < n; i++) at = v.indexOf('\n', at) + 1;
+    let end = v.indexOf('\n', at); if (end < 0) end = v.length;
+    hideBars(); ta.focus(); ta.setSelectionRange(at, end); show(at); paint();
+  };
+  // --- find and replace
+  const findIn = h('input', {type: 'text', class: 'edin', placeholder: 'Find', 'aria-label': 'Find', style: 'width:12em'});
+  const replIn = h('input', {type: 'text', class: 'edin', placeholder: 'Replace with', 'aria-label': 'Replace with', style: 'width:12em'});
+  const count = h('span', {class: 'edcount'});
+  const flag = (label, title) => { const b = h('button', {type: 'button', class: 'btn tiny', title, 'aria-pressed': 'false', onclick: () => { b.on = !b.on; b.setAttribute('aria-pressed', b.on); b.classList.toggle('on', !!b.on); tally(); }}, label); return b; };
+  const csBtn = flag('Aa', 'Match case'), reBtn = flag('.*', 'Regular expression');
+  const rx = all => {
+    const q = findIn.value; if (!q) return null;
+    try { return new RegExp(reBtn.on ? q : q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), (all ? 'g' : '') + (csBtn.on ? '' : 'i') + 'm'); } catch (e) { return {bad: e.message}; }
+  };
+  const matches = () => {
+    const r = rx(true); if (!r || r.bad) return [];
+    const out = []; let m; const v = ta.value;
+    while ((m = r.exec(v)) && out.length < 20000) { if (m[0] === '') { r.lastIndex++; continue; } out.push({i: m.index, n: m[0].length}); }
+    return out;
+  };
+  const tally = () => { const r = rx(false); if (r && r.bad) { count.textContent = 'Invalid pattern'; return []; } const ms = matches(); count.textContent = findIn.value ? (ms.length >= 20000 ? '20000+' : ms.length) + ' found' : ''; return ms; };
+  const step = dir => {
+    const ms = tally(); if (!ms.length) return false;
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    const m = dir > 0 ? ms.find(x => x.i >= e) || ms[0] : [...ms].reverse().find(x => x.i + x.n <= s) || ms[ms.length - 1];
+    ta.focus(); ta.setSelectionRange(m.i, m.i + m.n); show(m.i); paint();
+    count.textContent = (ms.indexOf(m) + 1) + ' of ' + (ms.length >= 20000 ? '20000+' : ms.length);
+    return true;
+  };
+  const replaceOne = () => {
+    if (!writable) return;
+    const r = rx(false), s = ta.selectionStart, e = ta.selectionEnd;
+    if (r && !r.bad && e > s) { const t = ta.value.slice(s, e), m = t.match(r); if (m && m.index === 0 && m[0].length === t.length) put(s, e, t.replace(r, replIn.value), s + t.replace(r, replIn.value).length); }
+    step(1);
+  };
+  const replaceAll = () => {
+    if (!writable) return;
+    const r = rx(true); if (!r || r.bad) return;
+    const n = matches().length; if (!n) return;
+    const keep = ta.scrollTop, v = ta.value, nv = v.replace(r, replIn.value);
+    put(0, v.length, nv, 0); ta.scrollTop = keep; paint(); tally(); toast('Replaced ' + n);
+  };
+  const repBtns = writable ? [replIn, mkBtn('Replace', 'Replace this match and go to the next', replaceOne), mkBtn('Replace all', 'Replace every match', replaceAll)] : [];
+  const findBar = h('div', {class: 'edfind', hidden: true}, findIn, mkBtn('Previous', 'Previous match (Shift+F3)', () => step(-1)), mkBtn('Next', 'Next match (F3)', () => step(1)), csBtn, reBtn, count, repBtns, mkBtn('Close', 'Close (Esc)', () => hideBars()));
+  const hideBars = () => { findBar.hidden = goBar.hidden = true; ta.focus(); };
+  const openFind = () => {
+    goBar.hidden = true; findBar.hidden = false;
+    const s = ta.value.slice(ta.selectionStart, ta.selectionEnd); if (s && !s.includes('\n')) findIn.value = s;
+    findIn.focus(); findIn.select(); tally();
+  };
+  const openGo = () => { findBar.hidden = true; goBar.hidden = false; goIn.value = lineOf(ta.selectionStart) + 1; goIn.focus(); goIn.select(); };
+  findIn.addEventListener('input', tally);
+  findIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); } });
+  replIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); replaceOne(); } });
+  goIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); goLine(); } });
+  for (const el of [findIn, replIn, goIn]) el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hideBars(); } });
+  // --- keys
+  ta.addEventListener('keydown', e => {
+    const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (mod && k === 'f') { e.preventDefault(); openFind(); return; }
+    if (mod && k === 'h' && writable) { e.preventDefault(); openFind(); replIn.focus(); return; }
+    if (mod && k === 'g') { e.preventDefault(); openGo(); return; }
+    if (e.key === 'F3') { e.preventDefault(); step(e.shiftKey ? -1 : 1); return; }
+    if (!writable) return;
+    if (e.key === 'Tab' && !mod && !e.altKey) { e.preventDefault(); if (e.shiftKey) outdent(); else if (ta.value.slice(ta.selectionStart, ta.selectionEnd).includes('\n')) indent(); else put(ta.selectionStart, ta.selectionEnd, '\t'); return; }
+    if (e.key === 'Enter' && !mod && !e.shiftKey && !e.altKey && !e.isComposing) { e.preventDefault(); enter(); return; }
+    if (mod && !e.shiftKey && k === 'd') { e.preventDefault(); dup(); return; }
+    if (mod && e.shiftKey && k === 'k') { e.preventDefault(); delLines(); return; }
+    if (mod && k === '/') { e.preventDefault(); comment(); return; }
+    if (e.altKey && !mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move(e.key === 'ArrowUp' ? -1 : 1); }
+  });
+  for (const ev of ['input', 'keyup', 'click', 'focus']) ta.addEventListener(ev, paint);
+  ta.addEventListener('scroll', () => { gut.scrollTop = ta.scrollTop; place(); });
+  const onSel = () => { if (document.activeElement === ta) { place(); status(); } };
+  document.addEventListener('selectionchange', onSel);
+  // --- toolbar and preferences
+  const wrapBtn = mkBtn('Wrap', 'Wrap long lines', () => { prefs.edWrap = !prefs.edWrap; savePrefs(); applyPrefs(); });
+  const size = d => () => { const i = Math.max(0, Math.min(EDSTEPS.length - 1, EDSTEPS.indexOf(prefs.edSize || 0) + d)); prefs.edSize = EDSTEPS[i]; savePrefs(); applyPrefs(); };
+  const undo = () => { ta.focus(); document.execCommand('undo'); paint(); }, redo = () => { ta.focus(); document.execCommand('redo'); paint(); };
+  const tools = h('div', {class: 'edtools'}, writable ? [mkBtn('Undo', 'Undo (Ctrl+Z)', undo), mkBtn('Redo', 'Redo (Ctrl+Y)', redo)] : null,
+    mkBtn('Find', 'Find' + (writable ? ' and replace' : '') + ' (Ctrl+F)', openFind), mkBtn('Go to line', 'Go to line (Ctrl+G)', openGo), wrapBtn, mkBtn('A−', 'Smaller text', size(-1)), mkBtn('A+', 'Larger text', size(1)));
+  function applyPrefs() {
+    const wrap = !!prefs.edWrap, st = prefs.edSize || 0;
+    box.classList.toggle('wrap', wrap); ta.style.whiteSpace = wrap ? 'pre-wrap' : 'pre';
+    box.style.setProperty('--edsz', st ? 'calc(var(--fs-mono) * ' + (1 + st * 0.12).toFixed(2) + ')' : 'var(--fs-mono)');
+    ta.style.tabSize = tabw(); tabBtn.textContent = 'Tab ' + tabw(); wrapBtn.classList.toggle('on', wrap); wrapBtn.setAttribute('aria-pressed', wrap);
+    paint();
+  }
+  applyPrefs();
+  const root = h('div', {class: 'edroot'}, tools, findBar, goBar, box, bar);
+  return {root, paint, dispose: () => document.removeEventListener('selectionchange', onSel)};
+}
 async function editText(it) {
   let d;
   try { d = await api('GET', '/api/read', {params: {path: it.path}}); } catch (e) {
@@ -2360,7 +2608,7 @@ async function editText(it) {
     throw e;
   }
   const utf8 = !d.encoding || d.encoding === 'utf-8';
-  const writable = can(it.path, 'write') && !d.truncated && !d.lossy && utf8;
+  const writable = can(it.path, 'write') && !d.truncated && !d.lossy && utf8 && !d.redacted;
   const ta = h('textarea', {spellcheck: 'false', autofocus: true, readonly: !writable});
   ta.value = d.content;
   // A textarea hands back LF only. Remember a CRLF file so saving does not
@@ -2369,11 +2617,14 @@ async function editText(it) {
   const crlf = crlfN > lfN, mixed = crlfN > 0 && lfN > 0;       // a mixed file is saved with the commoner ending, after asking once
   let mixedOk = false;
   let saved = ta.value, mtime = d.mtime, changed = false;
-  const note = d.truncated ? 'Showing the first ' + fmtSize(d.content.length) + ' of ' + fmtSize(d.size) + ' (read-only)' : d.lossy ? 'Not valid UTF-8 (read-only)' : !utf8 ? d.encoding.toUpperCase() + ' (read-only)' : writable ? (mixed ? 'Mixed line endings' : crlf ? 'CRLF line endings' : '') : 'Read-only';
+  const note = d.truncated ? 'Showing the first ' + fmtSize(d.content.length) + ' of ' + fmtSize(d.size) + ' (read-only)' : d.lossy ? 'Not valid UTF-8 (read-only)' : !utf8 ? d.encoding.toUpperCase() + ' (read-only)' : writable ? (mixed ? 'Mixed line endings' : crlf ? 'CRLF line endings' : '') : d.redacted ? 'Redacted (read-only): turn off Redact secrets to edit' : 'Read-only';
+  const kit = editorKit(ta, {writable, name: it.name, eol: crlf ? 'CRLF' : 'LF', isDirty: () => saved !== ta.value});
   ta.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); if (writable) save().catch(fail); }
-    if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('\t', ta.selectionStart, ta.selectionEnd, 'end'); }
   });
+  // Closing the tab with unsaved edits asks first (the dialog's own guard only covers Close and Escape).
+  const leaving = e => { if (writable && saved !== ta.value) { e.preventDefault(); e.returnValue = ''; } };
+  addEventListener('beforeunload', leaving);
   async function save() {
     if (mixed && !mixedOk) {
       if (!await confirmBox('Line endings', it.name + ' mixes CRLF and LF line endings.\nSaving makes every line end with ' + (crlf ? 'CRLF' : 'LF') + '. Save anyway?', 'Save')) return;
@@ -2387,12 +2638,12 @@ async function editText(it) {
       delete body.expected_mtime;
       r = await api('POST', '/api/write', {json: body});
     }
-    mtime = r.mtime; saved = text; changed = true; toast('Saved');
+    mtime = r.mtime; saved = text; changed = true; kit.paint(); toast('Saved');
   }
   const clean = async () => saved === ta.value || !writable || await confirmBox('Unsaved changes', 'Discard your changes to ' + it.name + '?', 'Discard', true) || false;
   const close = {label: 'Close', run: clean};
-  await viewer(it, it.name, ta, [], {id: 'ed', guard: clean, close, cancel: close, after: [writable ? {label: 'Save', primary: true, run: async () => { await save(); return false; }} : null],
-    head: h('small', {style: 'font-weight:normal;color:var(--dim)'}, note)});
+  try { await viewer(it, it.name, kit.root, [], {id: 'ed', guard: clean, close, cancel: close, after: [writable ? {label: 'Save', primary: true, run: async () => { await save(); return false; }} : null],
+    head: h('small', {style: 'font-weight:normal;color:var(--dim)'}, note)}); } finally { removeEventListener('beforeunload', leaving); kit.dispose(); }
   if (changed) reload();
 }
 const LIVE_DELAY = 900;
@@ -2802,12 +3053,52 @@ async function folderSizes(path) {
   await dialog('Contents by size: ' + titleOf(path), box, [{label: 'Close', primary: true}], {head, outside: true});
   sizeStop.abort();
 }
+// R481 Disk Report: free space on the disk, then where the space under the open folder goes (hidden folders too):
+// its biggest folders, the biggest folders deeper down, and the biggest files. A row opens its folder.
+async function diskReport(path) {
+  const stop = new AbortController();
+  const box = h('div', {style: 'width:min(86vw,620px)'}, waitRow('Measuring everything under this folder… a big home folder takes a minute.', () => stop.abort()));
+  const head = h('small', {style: 'font-weight:normal;color:var(--dim)'});
+  const tk = task('Measuring the disk…', false);
+  api('GET', '/api/disk-report', {params: {path}, signal: stop.signal, timeoutMs: 10 * 60000}).then(d => {
+    const k = d.disk, usedPct = k.total ? Math.round(100 * (k.total - k.free) / k.total) : 0;
+    head.textContent = (d.truncated ? 'at least ' : '') + fmtSize(d.bytes) + ' in ' + d.files.toLocaleString() + ' files, measured in ' + Math.round(d.seconds) + ' s';
+    const bar = pct => 'background-image:linear-gradient(to right,color-mix(in srgb,var(--accent) 16%,transparent) ' + pct + '%,transparent ' + pct + '%)';
+    const open = (dir, file) => () => { box.closest('dialog').close(); go(dir, file ? {select: baseName(file)} : {}); };
+    const list = (title, rows, top, icon, label) => rows.length ? [h('h4', {style: 'margin:var(--sp) 0 var(--sp-half)'}, title),
+      h('div', {class: 'res', style: 'margin-top:0'}, rows.map(r => h('div', {class: 'row2', title: r.path + ' — click to open', style: bar(Math.round(100 * r.bytes / (top || 1))),
+        onclick: icon === 'file' ? open(dirName(r.path), r.path) : open(r.path)}, svg(icon), h('span', {class: 'nm'}, label(r)), h('span', {class: 'sz'}, fmtSize(r.bytes) + share(r.bytes)))))] : [];
+    // R496: each row also says what part of the measured folder it is, so "big" has a scale
+    const share = b => d.bytes ? ' · ' + (100 * b / d.bytes < 1 ? '<1' : Math.round(100 * b / d.bytes)) + '%' : '';
+    const deeper = d.largest_folders.filter(r => r.depth > 1).slice(0, 15);
+    // R496: optional notes are null when absent; replaceChildren would print each null as text ("nullnullnull"), so drop them
+    const folderPct = k.total ? 100 * d.bytes / k.total : 0;
+    box.replaceChildren(...[
+      h('div', {class: 'row2', style: bar(usedPct) + ';border:1px solid var(--line);border-radius:var(--r-md)' + (usedPct >= 90 ? ';color:var(--warn)' : '')},
+        h('span', {class: 'nm'}, fmtSize(k.free) + ' free of ' + fmtSize(k.total) + ' on this disk'), h('span', {class: 'sz'}, usedPct + '% used')),
+      k.total ? h('div', {}, h('small', {style: 'color:var(--dim)'}, titleOf(path) + ' takes ' + (folderPct < 1 ? 'less than 1' : Math.round(folderPct)) + '% of the disk' + (usedPct >= 90 ? ' — the disk is nearly full' : ''))) : null,
+      d.truncated ? h('div', {}, h('small', {style: 'color:var(--warn)'}, 'The folder is too big to measure in full: these numbers cover the part measured in time.')) : null,
+      d.other_disk_entries ? h('div', {}, h('small', {}, 'Other disks mounted inside this folder are not counted.')) : null,
+      d.unreadable_count ? h('details', {}, h('summary', {}, h('small', {style: 'color:var(--warn)'}, d.unreadable_count.toLocaleString() + ' folder' + (d.unreadable_count === 1 ? '' : 's') + ' could not be read (no permission), so their space is not counted')),
+        h('div', {class: 'res', style: 'margin-top:0'}, d.unreadable.map(p => h('div', {class: 'row2'}, svg('folder'), h('span', {class: 'nm'}, p))))) : null,
+      ...list('Biggest folders in ' + titleOf(path), d.children.slice(0, 15), d.bytes, 'folder', r => r.name),
+      ...list('Biggest folders further down', deeper, deeper.length ? deeper[0].bytes : 1, 'folder', r => r.path.slice(path.length).replace(/^\//, '')),
+      ...list('Biggest files', d.largest_files.slice(0, 15), d.largest_files.length ? d.largest_files[0].bytes : 1, 'file', r => r.path.slice(path.length).replace(/^\//, '')),
+      d.bytes || d.children.length ? null : h('div', {}, h('small', {}, 'This folder is empty')),
+    ].filter(x => x != null && x !== false));
+  }).catch(e => { if (!stop.signal.aborted) box.replaceChildren(h('div', {}, h('small', {}, e.message))); }).finally(() => tk.done());
+  await dialog('Disk report: ' + titleOf(path), box, [{label: 'Close', primary: true}], {head, outside: true});
+  stop.abort();
+}
 const fmtDuration = s => { s = Math.round(s); const hh = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (hh ? hh + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
 const videoRows = v => [['Duration', v.duration ? fmtDuration(v.duration) : null], ['Dimensions', v.width ? v.width + ' × ' + v.height + ' px' : null],
   ['Video codec', v.codec ? v.codec.toUpperCase() + (v.fps ? ', ' + v.fps + ' fps' : '') : null], ['Audio codec', v.audio ? v.audio.toUpperCase() : null], ['Bit rate', v.bitrate ? (v.bitrate / 1e6).toFixed(1) + ' Mbit/s' : null]];
 function preferences() {
   const box = (key, label) => { const c = h('input', {type: 'checkbox'}); c.checked = prefs[key]; c.addEventListener('change', () => { prefs[key] = c.checked; savePrefs(); render(); refreshChrome(); }); return h('label', {class: 'c'}, c, label); };
-  return dialog('Preferences', [box('single', 'Open files with a single click'), box('confirmTrash', 'Confirm before moving files to the trash can'), box('thumbs', 'Show thumbnails for images'),
+  const redact = h('input', {type: 'checkbox', disabled: true});
+  api('GET', '/api/redact').then(r => { redact.checked = r.on; redact.disabled = false; }).catch(() => {});
+  redact.addEventListener('change', () => api('PUT', '/api/redact', {json: {on: redact.checked}}).then(r => { redact.checked = r.on; render(); }).catch(e => { redact.checked = !redact.checked; toast(e.message, true); }));
+  return dialog('Preferences', [h('label', {class: 'c'}, redact, 'Redact secrets: show keys but not values in secret files, block their download, copy and edit (this machine)'), box('single', 'Open files with a single click'), box('confirmTrash', 'Confirm before moving files to the trash can'), box('thumbs', 'Show thumbnails for images'),
     box('hidden', 'Show hidden files'), box('foldersFirst', 'Sort folders before files'), box('side', 'Show the side pane'), box('status', 'Show the status bar'),
     box('codeView', 'Open code files coloured by language (Edit is one click away)'), box('autoplay', 'Start videos and audio as soon as they open'), box('liveAuto', 'Play a Live Photo by itself after a moment')]);
 }
@@ -2819,11 +3110,12 @@ function shortcuts() {
 }
 const CREDITS = [
   ['PCManFM', 'GPL-2.0', 'the Raspberry Pi desktop file manager this one is modelled on (no code taken)'],
-  ['Flask, Werkzeug', 'BSD-3-Clause', 'web framework'], ['Gunicorn', 'MIT', 'application server'],
-  ['Pillow', 'MIT-CMU', 'thumbnails and image handling'], ['pillow-heif', 'BSD-3-Clause', 'HEIC / HEIF photos'],
-  ['Markdown', 'BSD-3-Clause', 'Markdown preview'], ['Pygments', 'BSD-2-Clause', 'syntax colouring'],
-  ['Requests', 'Apache-2.0', 'calls to optional services'], ['PyYAML', 'MIT', 'features.yml'],
-  ['firecrawl-anydoc', 'MIT', 'document text fallback'],
+  ['Axum, Tokio, Hyper', 'MIT', 'web server and async runtime'], ['Serde', 'MIT / Apache-2.0', 'JSON'],
+  ['image', 'MIT / Apache-2.0', 'thumbnails and image handling'], ['pulldown-cmark', 'MIT', 'Markdown preview'],
+  ['syntect, two-face', 'MIT / Apache-2.0', 'syntax colouring'], ['RustCrypto aes, cbc, pbkdf2, hmac, sha2', 'MIT / Apache-2.0', 'Encrypt / Decrypt'], ['age (rage)', 'MIT / Apache-2.0', 'Decrypt old .tar.age files'],
+  ['rusqlite / SQLite', 'MIT / public domain', 'SQLite file previews'], ['zip, tar, flate2', 'MIT / Apache-2.0', 'archives'],
+  ['anydoc', 'MIT', 'document text fallback'],
+  ['libheif', 'LGPL-3.0', 'HEIC / HEIF photos (system package)'],
   ['FFmpeg', 'LGPL-2.1+ / GPL', 'video posters and conversion (system package)'],
   ['LibreOffice', 'MPL-2.0', 'office previews (system package, optional)'],
   ['unar', 'LGPL-2.1+', 'RAR / 7z (system package)'], ['ExifTool', 'Artistic / GPL', 'photo metadata (system package)']];
@@ -3316,7 +3608,7 @@ window.addEventListener('hashchange', () => { const p = legacyHash(); if (p && p
   try {
     [folders, favorites, pinned] = await Promise.all([api('GET', '/api/folders'), api('GET', '/api/favorites'), api('GET', '/api/pinned-files')]);
     const v = await api('GET', '/api/version');
-    feat = v.features || {}; encMode = v.encrypt_mode || null; bootBuild = v.build || null; probeWmd();
+    feat = v.features || {}; encFormat = v.encrypt_format || null; bootBuild = v.build || null; probeWmd();
     if (v.limits && v.limits.walk_seconds) scanTimeout = (v.limits.walk_seconds + 20) * 1000;
     if (v.limits && v.limits.find_seconds) findTimeout = (v.limits.find_seconds + 20) * 1000;
   } catch (e) { fail(e); }

@@ -4,10 +4,12 @@ How the pieces fit together: the shape of the code, the data flow, the boundarie
 understanding before you change them. What each change was and why is in `CHANGELOG_TECHNICAL.md`; the groups of
 rules are mapped in `REQUIREMENTS_OVERVIEW.md`. Update this file whenever a change alters one of these shapes.
 
-## 1. Two files and no build
+## 1. One binary, one page, no frontend build
 
-- `server.py`: the whole backend, one Flask app (about 5,300 lines). Served by gunicorn (`-w 2 --threads 4`) or by
-  `python server.py` for development.
+- `src/`: the backend, one Rust binary (Axum on Tokio; `cargo build --release`). Security and filesystem access sit
+  below the routes in `src/api/`, so a new route cannot skip the allowlist checks. Module map in `docs/RUST.md`.
+  Until 2.0 this was `server.py`, one Flask app; it is kept as the git tag `python-final` in the development
+  history (its last public release is 0.21.0).
 - `index.html`: the whole frontend, plain JavaScript with no framework and no build step. It talks to the server only
   through the JSON API listed in `COMMANDS.md`.
 - No database. State is files under `PCMANFM_STATE` (bookmarks, pinned files, saved searches, thumbnail and
@@ -79,7 +81,9 @@ re-encoding formats send the original to the trash first. `exiftool` edits tags 
 
 ## 7. Tests
 
-- `tests/` is a pytest suite with a throwaway allowlist fixture (`conftest.py`) and a Flask test client, so no server
-  runs. `tests/ui_smoke.py` drives headless Chromium against `index.html` with a mocked backend, at desktop and phone
+- `cargo test` holds the backend's unit tests. `tests/compat.py` and `tests/compat_writes.py` run the Rust binary and
+  the `python-final` edition side by side on the same fixtures and compare every answer; `tests/race.py` runs 16
+  clients at once; `tests/smoke_browser.py` loads the real page against the binary. pytest keeps the repo checks
+  (docs, deploy config, requirements). `tests/ui_smoke.py` drives headless Chromium against `index.html` with a mocked backend, at desktop and phone
   width.
 - Every new rule gets a test named after its requirement number (`test_r454_…`).

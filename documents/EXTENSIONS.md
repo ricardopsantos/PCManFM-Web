@@ -41,7 +41,7 @@ encrypt: auto
 
 ## Adding a feature
 
-1. Add its name to `FEATURE_NAMES` and a probe line to `_probe_all()` in `server.py` (a `(ok, reason)` pair).
+1. Add its name to `FEATURE_NAMES` and a probe line to the health list in `src/api/pages.rs` (a `(name, ok, reason)` entry).
 2. Guard the endpoint with `feature_status()[name]["active"]` and answer 501 with a plain sentence when it is off.
 3. In `index.html`, read `feat.<name>` and either hide the menu item or disable it with a "not set up on this
    server" label.

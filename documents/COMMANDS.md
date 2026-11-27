@@ -53,8 +53,8 @@ Move to / Copy to open a folder picker instead of drag and drop.
 
 | Command | What it does |
 |---|---|
-| `pcmanfm-web` | start the server (gunicorn, `127.0.0.1:9530`; `PCMANFM_HOST`, `PCMANFM_PORT`) |
-| `.venv/bin/python server.py` | development server |
+| `pcmanfm-web` | start the server (the Rust binary, `127.0.0.1:9530`; `PCMANFM_HOST`, `PCMANFM_PORT`) |
+| `./buildAndRun.sh` | build and run a development copy on :9700 |
 | `install.sh [--service]` | (re)install; `--service` adds a systemd user service |
 | `release/screenshots.py <url> <dir>` | take the documentation screenshots of a running instance |
 

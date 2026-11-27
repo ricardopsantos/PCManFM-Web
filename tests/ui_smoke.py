@@ -336,6 +336,20 @@ def scenario(page, tag):
         ta.value = 'edited by {tag}'; [...document.querySelectorAll('#ed .btn')].find(b => b.textContent === 'Save').click(); {WAIT}
         const d = await api('GET', '/api/read', {{params: {{path: it.path}}}});
         return d.content === 'edited by {tag}' || d.content;""")
+    check(page, f"{tag}: editor tools (numbers, indent, undo, find, replace)", f"""
+        const it = tab().items.find(i => i.name === 'notes.txt'); editText(it); {WAIT}
+        const ta = document.querySelector('#ed textarea'), key = (k, o = {{}}) => ta.dispatchEvent(new KeyboardEvent('keydown', {{key: k, bubbles: true, cancelable: true, ...o}}));
+        ta.focus(); ta.value = 'a\\nb\\nc'; ta.dispatchEvent(new Event('input', {{bubbles: true}}));
+        if (document.querySelector('#ed .edgut').textContent !== '1\\n2\\n3') return 'line numbers';
+        ta.setSelectionRange(0, 5); key('Tab'); if (ta.value !== '\\ta\\n\\tb\\n\\tc') return 'indent ' + JSON.stringify(ta.value);
+        key('Tab', {{shiftKey: true}}); if (ta.value !== 'a\\nb\\nc') return 'outdent';
+        document.execCommand('undo'); if (ta.value !== '\\ta\\n\\tb\\n\\tc') return 'undo ' + JSON.stringify(ta.value);
+        ta.value = 'foo bar Foo'; ta.dispatchEvent(new Event('input', {{bubbles: true}})); ta.setSelectionRange(0, 0); key('f', {{ctrlKey: true}});
+        const ins = document.querySelectorAll('#ed .edfind input'); ins[0].value = 'foo'; ins[0].dispatchEvent(new Event('input'));
+        if (document.querySelector('#ed .edcount').textContent !== '2 found') return 'find count';
+        ins[1].value = 'X'; [...document.querySelectorAll('#ed .edfind .btn')].find(b => b.textContent === 'Replace all').click();
+        const ok = ta.value === 'X bar X'; document.querySelector('#ed').close(); {WAIT}
+        return ok || 'replace all ' + ta.value;""")
     page.shot(f"{tag}-6-editor")
     check(page, f"{tag}: dialogs fit the viewport", "const dl = document.querySelector('dialog[open]'); const b = dl.getBoundingClientRect(); const ok = b.width <= innerWidth && b.height <= innerHeight; document.querySelectorAll('dialog[open]').forEach(x => x.close()); return ok || [b.width, b.height];")
     check(page, f"{tag}: natural sort (report 2 before report 10)", f"prefs.view = 'icon'; prefs.sort = 'name'; prefs.desc = false; await go(folders[0].path + '/Documents'); const n = {names}; await go(folders[0].path); return n.indexOf('report 2.txt') < n.indexOf('report 10.txt') && n.indexOf('report 10.txt') < n.indexOf('report 20.txt') || n;")
@@ -416,11 +430,22 @@ def scenario(page, tag):
         return (first && f2.src.includes(other) && box.width <= innerWidth && box.height <= innerHeight) || [f.src, f2.src, sandboxOk];""")
     check(page, f"{tag}: encrypt then decrypt from the menu", f"""
         prefs.view = 'icon'; await go(folders[0].path); tab().sel = new Set([folders[0].path + '/notes.txt']);
+        const btn = t => [...document.querySelectorAll('dialog[open] .btn')].find(b => b.textContent === t);
+        const c = encrypt(); {WAIT}
+        if (!/PBKDF2/.test(document.querySelector('dialog[open] details').textContent)) return 'no method explained';
+        btn('Cancel').click(); await c; {WAIT}
+        if (document.querySelector('dialog[open]')) return 'Cancel left the dialog open';
         const p = encrypt(); {WAIT}
-        [...document.querySelectorAll('dialog[open] .btn')].find(b => b.textContent === 'Encrypt').click(); await p; {WAIT}
+        const pw = [...document.querySelectorAll('dialog[open] input[type=password]')];
+        btn('Encrypt').click(); {WAIT}
+        if (!document.querySelector('dialog[open]')) return 'an empty passphrase was taken';
+        for (const x of pw) {{ x.value = 'correct horse 9'; x.dispatchEvent(new Event('input')); }}
+        btn('Encrypt').click(); await p; {WAIT}
         const enc = tab().items.find(i => i.name === 'notes.crypt.tar'); if (!enc) return {names};
         if (iconOf(enc) !== 'lock' || typeOf(enc) !== 'encrypted archive') return [iconOf(enc), typeOf(enc)];
-        await decrypt(enc); {WAIT}
+        const q = decrypt(enc); {WAIT}
+        document.querySelector('dialog[open] input[type=password]').value = 'correct horse 9';
+        btn('Decrypt').click(); await q; {WAIT}
         const ok = {names}.includes('notes.restored');
         for (const n of ['notes.crypt.tar', 'notes.restored']) await api('DELETE', '/api/delete', {{params: {{path: folders[0].path + '/' + n}}}});
         for (const i of (await api('GET', '/api/trash')).items) await api('DELETE', '/api/trash', {{params: {{id: i.id}}}});

@@ -56,3 +56,20 @@ entry is shown as the home folder.
 | `PCMANFM_DENY_LOG` | `state/logs/denied.log` | Where refused requests are logged for fail2ban |
 | `PCMANFM_MAX_AGE_MB` | 256 | largest selection Encrypt will take in one go |
 
+## Optional built-in login
+
+For a deployment without a reverse proxy that signs people in. Off unless `PCMANFM_AUTH_FILE` is set.
+
+    echo -n 'a long password' | pcmanfm-web hash-password      # prints $argon2id$...
+    echo "alice:\$argon2id\$..." > /etc/pcmanfm/users              # one user:hash per line; # comments allowed
+
+| Variable | Default | |
+|---|---|---|
+| `PCMANFM_AUTH_FILE` | unset (off) | the users file; set but unreadable or empty means nobody gets in |
+| `PCMANFM_AUTH_SESSION_HOURS` | 12 | session length; sessions are in memory, a restart signs everyone out |
+| `PCMANFM_AUTH_MAX_FAILURES` | 5 | failed logins per address in 15 minutes before it gets 429 |
+| `PCMANFM_AUTH_SECURE_COOKIE` | 1 | set 0 only for plain-HTTP testing |
+
+With it on, a client's own `Remote-User` header is dropped and replaced by the signed-in user. A failed login answers
+403 and is written to the refusal log (action `login`, no password), so the existing fail2ban filter bans it.
+Sign out with `POST /logout`.
