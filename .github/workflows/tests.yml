@@ -1,0 +1,18 @@
+# summary: runs the backend tests (cargo test) and the repository checks (pytest) on every push and pull request.
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # the converters the previews and archives use (the Dockerfile's set, without LibreOffice)
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg unar libimage-exiftool-perl libheif-examples libheif-plugin-libde265 libheif-plugin-x265 webp poppler-utils
+      - run: cargo test --release --locked
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
