@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.0.1
+
+- Uploads: several at once, five files at a time with the rest queued; a big file goes up in parts and goes on after a
+  dropped connection, a page refresh or a server restart. The bar shows each file, its size, the speed and the time left.
+- Preview converters run with memory and CPU ceilings, and without network access where the machine allows it
+  (not inside Docker's default profile).
+- The Docker compose template limits the container's memory and forbids gaining privileges.
+- Partial files left by a move between disks that a crash interrupted are removed at the next start.
+- Screen readers: every toolbar button has a name, messages are announced and dialogs are labelled.
+- Old previews are cleaned up again. Since 2.0.0 the thumbnail, video, HEIC and office caches only grew; they are
+  pruned by age and size at start-up and every `PCMANFM_SWEEP_HOURS` (6), and day-old temporary files left in a
+  folder are removed again.
+- Find Files (Advanced) searches inside PDFs in the Docker image too (it now includes `pdftotext`).
+- Help > About names the WebMacDown port that is actually set; the passphrase meter follows the theme's colours.
+- Help > Keyboard Shortcuts lists Ctrl+Alt+N (new empty file) and Menu / Shift+F10 (context menu).
+- The documents describe 2.0: every setting, every route, every menu item, the built-in login.
+
 ## 2.0.0 — the Rust backend
 
 - The backend is rewritten in Rust (Axum on Tokio) and ships as one binary. The page, the API and the configuration

@@ -237,3 +237,138 @@ async fn r494_idle_connections_are_closed() {
     assert_eq!(n, 0);
     assert!(took < std::time::Duration::from_secs(3), "{took:?}");
 }
+
+/// Set a file's modification and access time `secs` seconds into the past.
+fn age(p: &std::path::Path, secs: u64) {
+    let t = std::time::SystemTime::now() - std::time::Duration::from_secs(secs);
+    let f = std::fs::File::options().append(true).open(p).unwrap();
+    f.set_times(std::fs::FileTimes::new().set_modified(t).set_accessed(t)).unwrap();
+}
+
+#[test]
+fn r148_caches_are_pruned_by_last_use_then_by_size() {
+    let t = test_app("cache");
+    let thumbs = t.app.settings.state_dir.join("thumbs");
+    std::fs::create_dir_all(&thumbs).unwrap();
+    for (name, days) in [("stale.jpg", 61), ("old.jpg", 3), ("mid.jpg", 2), ("new.jpg", 1)] {
+        std::fs::write(thumbs.join(name), vec![0u8; 600 * 1024]).unwrap();
+        age(&thumbs.join(name), days * 86400);
+    }
+    // Unused past 60 days goes; then the least recently used go until 1 MB fits.
+    assert_eq!(crate::sweep::prune_cache(&thumbs, 60, 1, std::time::SystemTime::now()), 3);
+    let left: Vec<_> = std::fs::read_dir(&thumbs).unwrap().flatten().map(|e| e.file_name()).collect();
+    assert_eq!(left, ["new.jpg"]);
+    // Every cache folder the app writes is on the list.
+    for kind in ["thumbs", "video-poster", "video-preview", "heic-preview", "odf-preview", "anydoc-preview", "capture-dates"] {
+        assert!(crate::sweep::CACHE_LIMITS.iter().any(|(n, _, _)| *n == kind), "{kind}");
+    }
+}
+
+#[tokio::test]
+async fn r148_a_listing_removes_day_old_temp_files() {
+    let t = test_app("leftover");
+    let files = t.root.join("files");
+    for name in [".pcmanfm-old", ".pcmanfm-new", "keep.txt"] {
+        std::fs::write(files.join(name), "x").unwrap();
+    }
+    age(&files.join(".pcmanfm-old"), 2 * 86400);
+    age(&files.join("keep.txt"), 2 * 86400);
+    let req = Request::get(format!("/api/list?path={}", files.display())).header("host", "127.0.0.1").body(Body::empty()).unwrap();
+    let (status, body) = send(&t, req).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(!files.join(".pcmanfm-old").exists() && !body.contains(".pcmanfm-old"));
+    assert!(files.join(".pcmanfm-new").exists() && files.join("keep.txt").exists());
+}
+
+/// GET /api/version of an app whose `config/features.yml` holds `yml` (None: no file).
+async fn version_with(name: &str, yml: Option<&str>) -> serde_json::Value {
+    let root = test_app(name).root;
+    let front = root.join("front");
+    std::fs::create_dir_all(front.join("config")).unwrap();
+    if let Some(y) = yml {
+        std::fs::write(front.join("config/features.yml"), y).unwrap();
+    }
+    let mut s = Settings::from_env();
+    s.config_path = root.join("folders.json");
+    s.state_dir = root.join("state");
+    s.trash_parent = root.join("state");
+    s.deny_log = root.join("state/denied.log");
+    s.frontend_dir = front;
+    let t = TestApp { app: App::new(s), root };
+    let (st, body) = send(&t, Request::get("/api/version").header("host", "127.0.0.1").body(Body::empty()).unwrap()).await;
+    assert_eq!(st, StatusCode::OK);
+    serde_json::from_str(&body).unwrap()
+}
+
+#[tokio::test]
+async fn r454_no_file_means_auto_and_webmacdown_off() {
+    let v = version_with("r454-auto", None).await;
+    for n in crate::api::pages::FEATURE_NAMES {
+        let st = &v["feature_status"][n];
+        assert_eq!(st["enabled"], *n != "webmacdown", "{n}");
+        assert_eq!(v["features"][n], st["active"], "{n}");
+    }
+    // Built in, so on with no file and no tools.
+    assert_eq!(v["features"]["encrypt"], true);
+    assert_eq!(v["features"]["anydoc"], true);
+}
+
+#[tokio::test]
+async fn r454_a_switch_hides_a_healthy_feature_and_says_why() {
+    let v = version_with("r454-off", Some("encrypt: false   # off here\nanydoc: auto\nwebmacdown: true\n")).await;
+    let st = &v["feature_status"]["encrypt"];
+    assert_eq!((st["healthy"].as_bool(), st["active"].as_bool()), (Some(true), Some(false)));
+    assert!(st["reason"].as_str().unwrap().contains("features.yml"));
+    assert_eq!(v["features"]["encrypt"], false);
+    assert_eq!(v["features"]["anydoc"], true);
+    assert_eq!(v["feature_status"]["webmacdown"]["enabled"], true);
+}
+
+#[test]
+fn r454_the_example_file_names_every_public_feature() {
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/config/features.yml.example")).unwrap();
+    let mut got: Vec<&str> =
+        text.lines().filter(|l| !l.trim_start().starts_with('#')).filter_map(|l| l.split_once(':')).map(|(k, _)| k.trim()).collect();
+    got.sort();
+    let mut want: Vec<&str> = crate::api::pages::FEATURE_NAMES.iter().copied().filter(|n| *n != "webmacdown").collect();
+    want.sort();
+    assert_eq!(got, want, "R465 keeps webmacdown out of the public example");
+}
+
+#[tokio::test]
+async fn r502_a_file_sent_in_parts_resumes_and_survives_a_conflict() {
+    let t = test_app("parts");
+    let files = t.root.join("files");
+    let id = "0123456789abcdef0123456789abcdef";
+    let part = |id: &str, off: usize, size: u64, path: &std::path::Path, data: &'static str| {
+        post(&format!("/api/upload-part?id={id}&offset={off}&size={size}&path={}", path.display()), "application/octet-stream").body(Body::from(data)).unwrap()
+    };
+    assert_eq!(send(&t, part(id, 0, 6, &files, "abc")).await.0, StatusCode::OK);
+    // Sent twice (the answer was lost): refused, with where to go on.
+    let (st, b) = send(&t, part(id, 0, 6, &files, "abc")).await;
+    assert!(st == StatusCode::CONFLICT && b.contains("\"received\":3"), "{st} {b}");
+    let finish = |mode: &str| {
+        let f = |k: &str, v: &str| format!("--BB\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n");
+        let body = f("path", &files.display().to_string()) + &f("on_conflict", mode) + &f("staged", &format!("{id}:6")) + &f("paths", "a.txt") + "--BB--\r\n";
+        post("/api/upload", "multipart/form-data; boundary=BB").body(Body::from(body)).unwrap()
+    };
+    assert_eq!(send(&t, finish("error")).await.0, StatusCode::BAD_REQUEST, "not complete");
+    // A restart keeps the parts, and drops what cannot go on.
+    let spool = t.root.join("state/upload-tmp");
+    std::fs::write(spool.join("upload-old"), "x").unwrap();
+    crate::sweep::sweep(&t.app, std::time::Duration::ZERO);
+    assert!(!spool.join("upload-old").exists());
+    assert_eq!(send(&t, part(id, 3, 6, &files, "def")).await.0, StatusCode::OK);
+    std::fs::write(files.join("a.txt"), "old").unwrap();
+    assert_eq!(send(&t, finish("error")).await.0, StatusCode::CONFLICT);
+    assert_eq!(send(&t, finish("rename")).await.0, StatusCode::OK, "the parts outlive the conflict");
+    assert_eq!(std::fs::read_to_string(files.join("a (2).txt")).unwrap(), "abcdef");
+    assert_eq!(std::fs::read_dir(&spool).unwrap().count(), 0);
+    assert_eq!(send(&t, finish("error")).await.0, StatusCode::GONE);
+    // Refusals: a bad id, a folder outside the allowlist, over the limit, past the end, no such upload.
+    assert_eq!(send(&t, part("../x", 0, 6, &files, "abc")).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(send(&t, part(id, 0, 6, std::path::Path::new("/etc"), "abc")).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(send(&t, part(id, 0, u64::MAX, &files, "abc")).await.0, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(send(&t, part(id, 0, 2, &files, "abc")).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(send(&t, part(id, 9, 99, &files, "abc")).await.0, StatusCode::GONE);
+}

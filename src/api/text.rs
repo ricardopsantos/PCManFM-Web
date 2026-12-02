@@ -1,4 +1,4 @@
-//! Text previews: `/api/highlight` (and, as they are ported, the Markdown and HTML previews). Everything reads through
+//! Text previews: `/api/highlight`, `/api/md-preview` and `/api/html-preview`. Everything reads through
 //! `read_text_file`: the checked open file, the preview size limit, the binary check and Redact secrets.
 //!
 //! Highlighting is syntect with bat's syntax set (two-face). Its scopes are mapped onto the Pygments short classes the

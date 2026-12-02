@@ -16,10 +16,12 @@ FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af6
 #   fonts-*              metric-compatible fonts so converted pages lay out like the original
 #   exiftool             photo metadata edits (orientation, capture date) without re-encoding
 #   heif-dec/enc, cwebp  HEIC/AVIF decoding and the re-encode of a turned HEIC or lossy WebP
+#   poppler-utils        pdftotext: the text inside PDFs for Find Files (Advanced)
 #   curl                 the healthcheck
 ARG WITH_OFFICE=1
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl ffmpeg unar \
         libimage-exiftool-perl libheif-examples libheif-plugin-libde265 libheif-plugin-dav1d libheif-plugin-x265 webp \
+        poppler-utils \
     && if [ "$WITH_OFFICE" = "1" ]; then apt-get install -y --no-install-recommends \
         libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui \
         fonts-liberation2 fonts-dejavu-core; fi \

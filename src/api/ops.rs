@@ -502,11 +502,13 @@ struct Spooled {
     name: OsString,
     filename: String,
     moved: bool,
+    /// Sent in parts (R502): stays in the spool until the request succeeds, so a name conflict costs no second send.
+    keep: bool,
 }
 
 impl Drop for Spooled {
     fn drop(&mut self) {
-        if !self.moved {
+        if !self.moved && !self.keep {
             let _ = std::fs::remove_file(self.dir.join(&self.name));
         }
     }
@@ -564,7 +566,7 @@ async fn read_upload(app: &App, req: Request) -> ApiResult<UploadForm> {
             Some(filename) if key == "files" => {
                 let name = fsops::temp_name("upload-");
                 let mut out = tokio::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(spool_dir.join(&name)).await?;
-                let spooled = Spooled { dir: spool_dir.clone(), name, filename, moved: false };
+                let spooled = Spooled { dir: spool_dir.clone(), name, filename, moved: false, keep: false };
                 while let Some(chunk) = field.chunk().await.map_err(bad)? {
                     total += chunk.len() as u64;
                     if total > limit {
@@ -686,10 +688,113 @@ fn place_upload(file: &mut Spooled, dir: &OwnedFd, name: &str, mtime: &str, repl
     Ok(())
 }
 
+/// The largest part a client may send (R502). A part is held in memory, so this stays small.
+pub const MAX_PART: usize = 16 * 1024 * 1024;
+
+fn part_name(id: &str) -> ApiResult<OsString> {
+    if id.len() != 32 || !id.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+        return Err(ApiError::bad("invalid upload id"));
+    }
+    Ok(OsString::from(format!("part-{id}")))
+}
+
+fn part_gone() -> ApiError {
+    ApiError::new(StatusCode::GONE, "the server no longer has the parts of this upload; send the file again")
+}
+
+/// The files of a finishing upload that were sent in parts: each `staged` field is "id:size".
+fn take_staged(app: &App, form: &mut UploadForm) -> ApiResult<()> {
+    let dir = app.settings.state_dir.join("upload-tmp");
+    let mut seen = HashSet::new();
+    for v in form.all("staged").to_vec() {
+        let (id, size) = v.split_once(':').ok_or_else(|| ApiError::bad("invalid upload id"))?;
+        let size: u64 = size.parse().map_err(|_| ApiError::bad("invalid upload size"))?;
+        let name = part_name(id)?;
+        if !seen.insert(name.clone()) {
+            return Err(ApiError::bad("invalid upload id"));
+        }
+        let have = match std::fs::symlink_metadata(dir.join(&name)) {
+            Ok(m) if m.is_file() => m.len(),
+            _ => return Err(part_gone()),
+        };
+        if have != size {
+            return Err(ApiError::bad("the upload is not complete"));
+        }
+        form.files.push(Spooled { dir: dir.clone(), name, filename: String::new(), moved: false, keep: true });
+    }
+    Ok(())
+}
+
+#[derive(serde::Deserialize)]
+pub struct PartQuery {
+    id: String,
+    offset: u64,
+    size: u64,
+    path: String,
+}
+
+/// R502: one part of a big file. It is appended only at the end of what is stored, whole or not at all; any other
+/// offset is answered 409 with `received`, from which the page goes on.
+pub async fn upload_part(State(app): State<Arc<App>>, Query(q): Query<PartQuery>, body: bytes::Bytes) -> ApiResult<Response> {
+    blocking(move || {
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
+        let name = part_name(&q.id)?;
+        // The folder is checked on every part: a refusal comes before the bytes, not after the last of them.
+        app.with_guard(|g| dest_dir(g, Some(&q.path)).map(|_| ()))?;
+        let end = q.offset.saturating_add(body.len() as u64);
+        if q.size > app.settings.max_upload_bytes {
+            return Err(ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "The file is larger than the server accepts"));
+        }
+        if body.is_empty() || end > q.size {
+            return Err(ApiError::bad("invalid part"));
+        }
+        let dir = app.settings.state_dir.join("upload-tmp");
+        std::fs::create_dir_all(&dir)?;
+        let vfs = rustix::fs::statvfs(&dir)?;
+        if vfs.f_bavail.saturating_mul(vfs.f_frsize) < q.size.saturating_sub(q.offset) {
+            return Err(ApiError::new(StatusCode::INSUFFICIENT_STORAGE, "Not enough disk space on the server for this file"));
+        }
+        let mut o = std::fs::OpenOptions::new();
+        o.append(true).create(q.offset == 0).mode(0o600).custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32);
+        let mut f = match o.open(dir.join(&name)) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(part_gone()),
+            r => r?,
+        };
+        // A retry can arrive while the first try is still being written.
+        rustix::fs::flock(&f, rustix::fs::FlockOperation::LockExclusive).map_err(std::io::Error::from)?;
+        let have = f.metadata()?.len();
+        if have != q.offset {
+            return Ok(py_json(StatusCode::CONFLICT, &json!({"error": "unexpected part", "received": have})));
+        }
+        if let Err(e) = f.write_all(&body) {
+            let _ = f.set_len(have);
+            return Err(e.into());
+        }
+        Ok(ok(json!({"received": end})))
+    })
+    .await
+}
+
+#[derive(serde::Deserialize)]
+pub struct PartId {
+    id: String,
+}
+
+/// A cancelled upload's parts are dropped.
+pub async fn upload_part_drop(State(app): State<Arc<App>>, Query(q): Query<PartId>) -> ApiResult<Response> {
+    blocking(move || {
+        let _ = std::fs::remove_file(app.settings.state_dir.join("upload-tmp").join(part_name(&q.id)?));
+        Ok(ok(json!({"status": "ok"})))
+    })
+    .await
+}
+
 pub async fn upload(State(app): State<Arc<App>>, req: Request) -> ApiResult<Response> {
     let mut form = read_upload(&app, req).await?;
     blocking(move || {
         app.with_guard(|g| {
+            take_staged(&app, &mut form)?;
             let dest = dest_dir(g, Some(form.first("path").unwrap_or("")))?;
             let mode = form.first("on_conflict").unwrap_or("error").to_string();
             if !["error", "skip", "replace", "rename"].contains(&mode.as_str()) {
@@ -738,11 +843,18 @@ pub async fn upload(State(app): State<Arc<App>>, req: Request) -> ApiResult<Resp
             }
             let (mut saved, mut replaced, mut skipped, mut results) = (vec![], vec![], vec![], vec![]);
             let dest_fd = || open_checked(g.folders, &dest, Want::Dir);
+            // The folder the last file went into, kept open: a folder upload of 10 000 files re-checked the whole
+            // path from the allowlist root and re-made every parent folder for each file.
+            let mut last_dir: Option<(Vec<String>, OwnedFd)> = None;
             for ((parts, target, mtime), file) in plan.into_iter().zip(form.files.iter_mut()) {
                 let mut name = parts.last().cloned().unwrap_or_default();
                 let mut target = target;
                 let mut outcome = "uploaded";
-                let dir = make_dirs(dest_fd()?, &parts[..parts.len() - 1])?;
+                let parents = &parts[..parts.len() - 1];
+                if last_dir.as_ref().is_none_or(|(p, _)| p.as_slice() != parents) {
+                    last_dir = Some((parents.to_vec(), make_dirs(dest_fd()?, parents)?));
+                }
+                let dir = &last_dir.as_ref().expect("set just above").1;
                 if fsops::lexists(&dir, OsStr::new(&name)) {
                     match mode.as_str() {
                         "skip" => {
@@ -751,7 +863,7 @@ pub async fn upload(State(app): State<Arc<App>>, req: Request) -> ApiResult<Resp
                             continue;
                         }
                         "rename" => {
-                            name = free_name(&dir, &name, FreeStyle::Number)?;
+                            name = free_name(dir, &name, FreeStyle::Number)?;
                             target = target.with_file_name(&name);
                             outcome = "renamed";
                         }
@@ -762,9 +874,13 @@ pub async fn upload(State(app): State<Arc<App>>, req: Request) -> ApiResult<Resp
                         }
                     }
                 }
-                place_upload(file, &dir, &name, &mtime, outcome == "replaced")?;
+                place_upload(file, dir, &name, &mtime, outcome == "replaced")?;
                 saved.push(s(&target));
                 results.push(json!({"state": outcome, "name": name}));
+            }
+            // Placed or skipped: nothing sent in parts is needed any more.
+            for f in form.files.iter_mut() {
+                f.keep = false;
             }
             for rel in form.all("empty_dirs") {
                 let parts = split_rel(rel);
@@ -795,7 +911,7 @@ mod tests {
     fn spooled(dir: &Path, body: &str) -> Spooled {
         let name = fsops::temp_name("upload-");
         std::fs::write(dir.join(&name), body).unwrap();
-        Spooled { dir: dir.to_path_buf(), name, filename: "f".into(), moved: false }
+        Spooled { dir: dir.to_path_buf(), name, filename: "f".into(), moved: false, keep: false }
     }
 
     #[test]

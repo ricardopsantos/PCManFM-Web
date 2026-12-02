@@ -6,8 +6,8 @@ bounded workers; modular media and preview services; built-in authentication as 
 
 ## Phase 0: API inventory (done)
 
-[API.md](API.md): all 76 method and route pairs, generated from the Python edition's Flask url_map. `tests/compat.py`
-fails if the Python edition gains a route that has no answer here.
+[API.md](API.md): the 76 method and route pairs of the Python edition's Flask url_map (77 since 2.0 added Disk
+Report). `tests/compat.py` fails if the Python edition has a route that gets no answer here.
 
 ## Milestone 1 (done, 2026-11-25)
 
@@ -51,12 +51,13 @@ Tests: `tests/compat.py` (281 requests, same tree), `tests/compat_writes.py` (24
 `tests/crypt_api.py` (encrypt and decrypt, Rust edition only), `cargo test`.
 Each suite lists its expected differences and why.
 
-## Still answered by the Python edition
+## Answered by the Python edition until 2.0.0
 
-The renderer group: thumb, md-preview, html-preview, highlight, file-view (with its delete and rotate forms),
+While the two editions ran side by side (`PCMANFM_FALLBACK_PORT`, removed in 2.0.0) the renderer group stayed with Python: thumb, md-preview, html-preview, highlight, file-view (with its delete and rotate forms),
 odf-preview, anydoc-preview; plus, inside ported routes, PNG/WebP/HEIC rotation, images the pixel check cannot decode,
 and meta/by-date capture info for photos and videos. They need Pillow, LibreOffice, ffmpeg and pillow-heif, and none
-of them can be byte-identical from Rust.
+of them can be byte-identical from Rust. 2.0.0 ported them all (libheif's tools replace pillow-heif); each suite lists
+where their output differs and why.
 
 ## Done
 

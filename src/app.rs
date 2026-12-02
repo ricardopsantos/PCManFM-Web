@@ -160,6 +160,10 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/duplicate", post(ops::duplicate))
         // axum caps a Multipart body at 2 MB unless told otherwise; read_upload() enforces PCMANFM_MAX_UPLOAD_MB itself.
         .route("/api/upload", post(ops::upload).layer(axum::extract::DefaultBodyLimit::disable()))
+        .route(
+            "/api/upload-part",
+            post(ops::upload_part).delete(ops::upload_part_drop).layer(axum::extract::DefaultBodyLimit::max(ops::MAX_PART)),
+        )
         .route("/api/delete", delete(ops::delete));
     r = r.route("/api/version", get(pages::version));
     r.fallback(|| async { ApiError::not_found() })

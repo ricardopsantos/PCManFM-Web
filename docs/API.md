@@ -1,85 +1,84 @@
-# API inventory (Phase 0)
+# API inventory
 
-Every route of the Python edition (v0.21.0), generated from its Flask url_map, and where the Rust edition stands on it.
-`tests/compat.py` checks this list against the running Python edition: a route added there and not here fails the test.
+Every method and route the server answers, as `src/app.rs` registers them: the 76 of the Python edition (0.21.0,
+kept as the git tag `python-final`), all of them in Rust since 2.0.0, plus `GET /api/disk-report` (2.0, R481).
+`tests/compat.py` asks the running Python edition for its routes and fails when one has no answer from the Rust binary.
+Every path parameter is checked against the allowlist on the server (`src/security/paths.rs`).
 
-**15 of 76 ported.** A route not ported answers `501 {"error": "not in PCManFM 2.0 yet: run the Python edition for this"}`, so the page shows an error instead of treating it as missing.
+The optional built-in login (`PCMANFM_AUTH_FILE`, see `documents/CONFIGURATION.md`) adds `GET` / `POST /login` and
+`POST /logout` in its middleware (`src/security/auth.rs`); without it they do not exist.
 
-| Method | Route | Rust | Area | What it does (Python docstring) |
-|---|---|---|---|---|
-| GET | `/` | ported | core |  |
-| DELETE | `/api/anydoc-cache` | 501 | caches |  |
-| GET | `/api/anydoc-preview` | 501 | viewers and previews | The document's text as HTML: lighter than the PDF, and readable on |
-| GET | `/api/archive` | 501 | viewers and previews | The contents of an archive without extracting it |
-| GET | `/api/bookmarks-missing` | ported | core | Bookmarked folders and files whose target is gone (moved or deleted outside the app): the side pane  |
-| GET | `/api/by-date` | 501 | search and reports | Files by date. `field=capture` asks for photos and videos by the date |
-| GET | `/api/capture-dates` | 501 | photo tools |  |
-| GET | `/api/checksum` | 501 | search and reports |  |
-| POST | `/api/cleanup-junk` | 501 | photo tools | List (and with apply, move to the trash) the Mac/Windows droppings under |
-| POST | `/api/copy` | 501 | file operations |  |
-| POST | `/api/decrypt` | 501 | encryption | Decrypt a `.crypt.tar` beside itself. A folder comes back from the |
-| DELETE | `/api/delete` | 501 | file operations |  |
-| GET | `/api/disk` | ported | core | Free/total space for the status bar, without walking the folder |
-| POST | `/api/duplicate` | 501 | file operations |  |
-| GET | `/api/duplicates` | 501 | search and reports | Files in a folder (and below) with identical content: same size, then the same first 64 KB, then the |
-| POST | `/api/encrypt` | 501 | encryption | Encrypt a file, a folder, or the selection `names` inside folder |
-| POST | `/api/exists` | 501 | search and reports | Which of these paths are still there (a POST only because the list can be long; nothing is changed). |
-| GET | `/api/ext/ping` | 501 | WebMacDown bridge | Lets WebMacDown check a pasted token and learn when it ends |
-| GET | `/api/ext/read` | 501 | WebMacDown bridge |  |
-| GET | `/api/ext/tokens` | 501 | WebMacDown bridge |  |
-| POST | `/api/ext/tokens` | 501 | WebMacDown bridge |  |
-| DELETE | `/api/ext/tokens/<tid>` | 501 | WebMacDown bridge |  |
-| POST | `/api/ext/write` | 501 | WebMacDown bridge |  |
-| POST | `/api/extract` | 501 | WebMacDown bridge |  |
-| GET | `/api/favorites` | ported | core |  |
-| PUT | `/api/favorites` | 501 | file operations |  |
-| GET | `/api/file-view` | 501 | viewers and previews | A standalone page for one file: name, size, Download and "Show in |
-| POST | `/api/file-view/delete` | 501 | viewers and previews | The viewer page's Delete button: a plain form post, since that page |
-| POST | `/api/file-view/rotate` | 501 | viewers and previews | The viewer page's Rotate buttons: form posts, since that page runs no script |
-| GET | `/api/find` | 501 | search and reports | Find Files (Advanced). Streams one JSON object per line (a last {"done": true, ...}) when `stream=1` |
-| GET | `/api/folder-types` | 501 | search and reports |  |
-| GET | `/api/folders` | ported | core |  |
-| DELETE | `/api/heic-cache` | 501 | caches |  |
-| GET | `/api/highlight` | 501 | viewers and previews | `{language, lines}`: lines[i] is [[css_class, text], ...] for line i of |
-| GET | `/api/html-preview` | 501 | viewers and previews |  |
-| GET | `/api/list` | ported (leftover `.pcmanfm-*` temp files are listed, not swept (no writes yet)) | core |  |
-| GET | `/api/md-preview` | 501 | viewers and previews |  |
-| GET | `/api/meta` | 501 | viewers and previews |  |
-| POST | `/api/mkdir` | 501 | file operations |  |
-| POST | `/api/move` | 501 | file operations |  |
-| DELETE | `/api/odf-cache` | 501 | caches |  |
-| GET | `/api/odf-preview` | 501 | viewers and previews | The document as a PDF, converted by headless LibreOffice |
-| GET | `/api/pinned-files` | ported | core |  |
-| PUT | `/api/pinned-files` | 501 | file operations |  |
-| GET | `/api/raw` | ported (HEIC view answers 415; videos are served as they are (no transcode)) | core |  |
-| GET | `/api/read` | 501 | viewers and previews |  |
-| GET | `/api/recent` | 501 | search and reports |  |
-| GET | `/api/redact` | ported | core |  |
-| PUT | `/api/redact` | 501 | file operations |  |
-| POST | `/api/rename` | 501 | file operations |  |
-| GET | `/api/rename-batches` | 501 | photo tools |  |
-| POST | `/api/rename-by-date` | 501 | search and reports | Propose (and with apply, perform) 'YYYY-MM-DD--<name>' from the date each |
-| POST | `/api/rename-undo` | 501 | photo tools | Put a bulk rename back. Every move is checked again from scratch: files |
-| POST | `/api/rotate-image` | 501 | photo tools |  |
-| GET | `/api/saved-searches` | ported | search and reports |  |
-| PUT | `/api/saved-searches` | 501 | search and reports | {"add": {"name", "params"}} saves (replacing one of the same name); {"remove": "name"} forgets. Para |
-| GET | `/api/search` | 501 | search and reports | Content search. With `stream=1` the answer is one JSON object per line, matches as they are found an |
-| GET | `/api/search-names` | 501 | search and reports |  |
-| POST | `/api/set-capture-date` | 501 | photo tools | Write the capture date into the file's own metadata, at the UTC offset |
-| GET | `/api/sqlite-preview` | 501 | viewers and previews |  |
-| GET | `/api/thumb` | 501 | viewers and previews |  |
-| DELETE | `/api/thumb-cache` | 501 | caches |  |
-| DELETE | `/api/trash` | 501 | file operations |  |
-| GET | `/api/trash` | ported (read-only: expired items are left out, not deleted) | core |  |
-| POST | `/api/trash/restore` | 501 | file operations |  |
-| POST | `/api/upload` | 501 | file operations |  |
-| GET | `/api/usage` | 501 | search and reports |  |
-| GET | `/api/version` | ported (every optional feature reported off, so the page hides it; adds `compat` and `edition`) | core |  |
-| DELETE | `/api/video-cache` | 501 | caches |  |
-| POST | `/api/write` | 501 | file operations |  |
-| GET | `/api/zip` | 501 | file operations |  |
-| POST | `/api/zip` | 501 | file operations |  |
-| POST | `/api/zip-save` | 501 | file operations |  |
-| GET | `/health` | ported | core |  |
-| GET | `/icons/<name>` | ported | core |  |
-| GET | `/manifest.json` | ported | core | Lets a phone add the app to its home screen with a real icon |
+| Method | Route | Area | What it does |
+|---|---|---|---|
+| GET | `/` | core | The page, with a per-request script nonce in its CSP (R469) |
+| GET | `/health` | core | `{"status": "ok"}` for the container's healthcheck |
+| GET | `/manifest.json` | core | Lets a phone add the app to its home screen (R96) |
+| GET | `/icons/<name>` | core | The four home-screen icons |
+| GET | `/api/version` | core | Version, build stamp, `features` and `feature_status`, encrypt format, scan limits |
+| GET | `/api/folders` | browse | The readable allowlist entries with their permissions |
+| GET | `/api/list` | browse | One folder's entries (sort, type filter, Live Photos, the listing limit) |
+| GET | `/api/raw` | browse | A file's bytes: ranges, ETag, the sandbox policy for active types, HEIC and video conversion |
+| GET | `/api/disk` | browse | Free and total space, without walking the folder |
+| GET | `/api/read` | browse | Text of a file, or a byte window of it, with Redact secrets applied |
+| GET | `/api/meta` | browse | Size, dates, owner, permissions, EXIF, video details, archive counts, capture date |
+| GET | `/api/archive` | browse | What an archive holds, without unpacking it |
+| GET | `/api/checksum` | browse | SHA-256 of a file |
+| GET | `/api/usage` | browse | Size and counts of a folder, or of each child (`children=1`) |
+| GET | `/api/disk-report` | browse | Free space and the biggest folders and files under a folder (R481) |
+| POST | `/api/exists` | browse | Which of these paths are still there (POST only because the list can be long) |
+| GET | `/api/thumb` | previews | A thumbnail or a 1600 px preview, cached |
+| GET | `/api/highlight` | previews | `{language, lines}`: a file coloured by its language |
+| GET | `/api/md-preview` | previews | A Markdown file rendered, in a sandbox |
+| GET | `/api/html-preview` | previews | An HTML file, links fixed up, in a sandbox |
+| GET | `/api/odf-preview` | previews | An office document as a PDF, converted by LibreOffice |
+| GET | `/api/anydoc-preview` | previews | An office document's text as HTML, converted in-process |
+| GET | `/api/sqlite-preview` | previews | A SQLite file's tables, and the first rows of one, read-only |
+| GET | `/api/file-view` | previews | A standalone page for one file, with no script |
+| POST | `/api/file-view/delete` | previews | That page's Delete button (a form post, to the trash) |
+| POST | `/api/file-view/rotate` | previews | That page's Rotate buttons (form posts) |
+| POST | `/api/mkdir` | change | New folder |
+| POST | `/api/write` | change | Save a text file (`expected_mtime` refuses a stale save) |
+| POST | `/api/rename` | change | Rename |
+| POST | `/api/move` | change | Move, with `on_conflict` |
+| POST | `/api/copy` | change | Copy, with `on_conflict` |
+| POST | `/api/duplicate` | change | Copy beside itself under a free name |
+| POST | `/api/upload` | change | Upload (multipart), with conflict choices and folder paths |
+| POST, DELETE | `/api/upload-part` | change | One part of a big file (`id`, `offset`, `size`, `path`), or drop its parts (R502) |
+| DELETE | `/api/delete` | change | Move to the trash, or delete for good (`permanent=1`) |
+| GET, POST | `/api/zip` | change | Download a selection as a zip, streamed |
+| POST | `/api/zip-save` | change | Compress: save the zip in the folder |
+| POST | `/api/extract` | change | Extract an archive (zip, tar, RAR/7z through `unar`) |
+| POST | `/api/encrypt` | change | Encrypt into a `.crypt.tar` (R482) |
+| POST | `/api/decrypt` | change | Decrypt a `.crypt.tar` or an old `.tar.age` |
+| GET | `/api/trash` | trash | The trash can's items |
+| POST | `/api/trash/restore` | trash | Restore an item, to its old place or to `dest` |
+| DELETE | `/api/trash` | trash | Delete one item (`id`) for good, or empty the trash can |
+| GET | `/api/search-names` | find | Name search (Find Files, Quick Open) |
+| GET | `/api/search` | find | Content search, streamed with `stream=1` |
+| GET | `/api/find` | find | Find Files (Advanced), streamed |
+| GET | `/api/duplicates` | find | Files with identical content |
+| GET | `/api/recent` | find | Recently modified or created files |
+| GET | `/api/by-date` | find | Files by modification date or date taken |
+| GET | `/api/folder-types` | find | Which kinds of file each subfolder holds |
+| GET | `/api/capture-dates` | photos | The capture date of each photo and video in a folder |
+| POST | `/api/set-capture-date` | photos | Write the capture date into the file |
+| POST | `/api/rotate-image` | photos | Rotate, keeping the metadata |
+| POST | `/api/rename-by-date` | photos | Propose (and with `apply`, perform) `YYYY-MM-DD--<name>` |
+| GET | `/api/rename-batches` | photos | Applied renames that can still be undone |
+| POST | `/api/rename-undo` | photos | Put a rename by date back |
+| POST | `/api/cleanup-junk` | photos | List (and with `apply`, trash) Mac and Windows droppings |
+| GET, PUT | `/api/favorites` | state | Bookmarked folders |
+| GET, PUT | `/api/pinned-files` | state | Bookmarked files |
+| GET | `/api/bookmarks-missing` | state | Bookmarks whose target is gone |
+| GET, PUT | `/api/saved-searches` | state | Saved Find Files (Advanced) queries |
+| GET, PUT | `/api/redact` | state | The Redact secrets switch |
+| DELETE | `/api/thumb-cache` | caches | Clear thumbnails |
+| DELETE | `/api/heic-cache` | caches | Clear HEIC previews |
+| DELETE | `/api/odf-cache` | caches | Clear office PDF previews |
+| DELETE | `/api/anydoc-cache` | caches | Clear office text previews |
+| DELETE | `/api/video-cache` | caches | Clear converted videos and posters |
+| GET, POST | `/api/ext/tokens` | editor grant | List or make editor tokens (needs the login's user) |
+| DELETE | `/api/ext/tokens/<tid>` | editor grant | Cancel a token |
+| GET | `/api/ext/ping` | editor grant | Lets WebMacDown check a token and learn when it ends |
+| GET | `/api/ext/read` | editor grant | Read a text file with a bearer token |
+| POST | `/api/ext/write` | editor grant | Save a text file with a bearer token |

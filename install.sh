@@ -5,6 +5,12 @@ cd "$(dirname "$0")"
 here="$(pwd)"
 
 command -v cargo >/dev/null 2>&1 || { echo "error: cargo is required (https://rustup.rs, or Debian: apt install cargo)" >&2; exit 1; }
+rustv="$(rustc --version 2>/dev/null | awk '{print $2}')"
+IFS=. read -r rmaj rmin _ <<<"${rustv:-0.0.0}"
+if (( rmaj < 1 || (rmaj == 1 && rmin < 85) )); then
+  echo "error: Rust 1.85 or newer is required (edition 2024), found ${rustv:-none}. Debian 12's packaged cargo is too old: install from https://rustup.rs" >&2
+  exit 1
+fi
 
 echo "→ building the backend (cargo build --release, a few minutes the first time)"
 cargo build --release --locked -q
@@ -60,10 +66,10 @@ UNIT
 fi
 
 echo; echo "Optional tools (the matching features stay hidden without them):"
-for t in ffmpeg ffprobe unar exiftool soffice heif-dec cwebp; do
+for t in ffmpeg ffprobe unar lsar exiftool soffice heif-dec heif-enc cwebp pdftotext; do
     if command -v "$t" >/dev/null 2>&1; then echo "  ok       $t"; else echo "  missing  $t"; fi
 done
-echo "  (Debian/Raspberry Pi OS: sudo apt install ffmpeg unar libimage-exiftool-perl libreoffice-writer-nogui)"
+echo "  (Debian/Raspberry Pi OS: sudo apt install ffmpeg unar libimage-exiftool-perl libreoffice-writer-nogui libheif-examples webp poppler-utils)"
 echo; echo "Permissions: edit $here/config/folders.json, one entry per folder you want to show. For each folder"
 echo "  read = browse/preview/download, write = upload/create/edit/rename, delete = move to trash, move = move items out (defaults to delete)."
 echo "  Set true or false, add more folders, then restart (pcmanfm-web or: systemctl --user restart pcmanfm-web). The deepest matching folder wins."

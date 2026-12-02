@@ -453,7 +453,7 @@ pub async fn disk_report(State(app): State<Arc<App>>, Query(q): Params) -> ApiRe
                 }
                 nfiles += 1;
                 let used = w.st.st_blocks as u64 * 512;
-                let e = own.entry(w.rel.clone()).or_default();
+                let e = own.entry(w.rel.to_vec()).or_default();
                 e.0 += used;
                 e.1 += 1;
                 if fsops::file_type(&w.st) == FileType::RegularFile && used >= 1 << 20 {

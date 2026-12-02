@@ -15,7 +15,7 @@ use crate::config::{COMPAT_VERSION, VERSION};
 use crate::error::{ApiError, ApiResult};
 use crate::security::guards::request_host;
 
-const FEATURE_NAMES: &[&str] = &["encrypt", "webmacdown", "office", "anydoc", "unar", "video", "heic", "exif"];
+pub(crate) const FEATURE_NAMES: &[&str] = &["encrypt", "webmacdown", "office", "anydoc", "unar", "video", "heic", "exif"];
 const ICON_FILES: &[&str] = &["icon-180.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 
 /// secrets.token_urlsafe(16): 16 random bytes, URL-safe base64 without padding.

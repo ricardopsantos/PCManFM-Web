@@ -28,9 +28,10 @@ no database.
 
 - Browse, upload, download, rename, copy, move, trash and restore, with undo.
 - Previews: images (HEIC too), video, PDF, Markdown, syntax-coloured code, CSV, logs, office documents, archives
-  (listed without unpacking; ZIP, RAR, 7z).
+  (listed without unpacking; ZIP, tar, RAR, 7z), SQLite.
 - Photo tools that never lose metadata: rotate, sort and rename by capture date, Live Photos as one tile.
-- Search, Find Files (Advanced), duplicates, folder sizes, Quick Open (Ctrl+K), tabs and bookmarks.
+- Search, Find Files (Advanced), duplicates, folder sizes, Disk Report, Quick Open (Ctrl+K), tabs and bookmarks.
+- A text editor with Find and Replace, Go to line and a check against overwriting a file changed on disk.
 - Shareable links, and an allowlist that decides what each folder may do (read, write, delete, move).
 
 [documents/FEATURES.md](documents/FEATURES.md) has every feature in detail, with screenshots.
@@ -69,6 +70,8 @@ why.
 | RAR / 7z | `unar`, `lsar` |
 | Photo metadata tools | `exiftool` |
 | HEIC photos | `heif-dec`, `heif-enc` (libheif-examples) |
+| Rotating a lossy WebP | `cwebp` (webp) |
+| Text inside PDFs for Find Files (Advanced) | `pdftotext` (poppler-utils) |
 | Encrypt / Decrypt | built in: the `.crypt.tar` format v6 (AES-256 + PBKDF2 + HMAC), passphrase typed each time; old `.tar.age` files still decrypt |
 
 ```yaml
@@ -125,8 +128,9 @@ folder. The app never writes this file.
 
 ## Security
 
-The app has **no login of its own**. It binds to `127.0.0.1` and is meant to sit behind a reverse proxy that
-authenticates (Caddy basic auth, an SSO gateway, Tailscale and so on). Do not expose it to the internet directly. On top of
+The app binds to `127.0.0.1` and is meant to sit behind a reverse proxy that authenticates (Caddy basic auth, an
+SSO gateway, Tailscale and so on). Without one, switch on the optional built-in login (`PCMANFM_AUTH_FILE`, see
+[documents/CONFIGURATION.md](documents/CONFIGURATION.md)). Do not expose it to the internet without either. On top of
 the allowlist it has a secrets denylist, a cross-site request guard, a `Host` header guard and sandboxed raw file
 serving; set `PCMANFM_ALLOWED_HOSTS` to the name your proxy serves it under. Every refused request is logged for
 fail2ban (`PCMANFM_DENY_LOG`). Report problems as described in [SECURITY.md](SECURITY.md); secrets and tokens are in
@@ -140,15 +144,15 @@ Environment variables, all optional. The common ones:
 |---|---|---|
 | `PCMANFM_CONFIG` | `config/folders.json` | Allowlist file |
 | `PCMANFM_FEATURES` | `config/features.yml` | Feature switches |
-| `PCMANFM_STATE` | `state/` | Bookmarks and thumbnail cache |
-| `PCMANFM_HOST` / `PCMANFM_PORT` | `127.0.0.1` / `9530` | Dev server bind |
+| `PCMANFM_STATE` | `state/` | Bookmarks, caches and the trash |
+| `PCMANFM_HOST` / `PCMANFM_PORT` | `127.0.0.1` / `9530` | Address and port the server listens on |
 | `PCMANFM_ALLOWED_HOSTS` | empty | Extra hostnames accepted in the `Host` header |
 | `PCMANFM_TRASH_DAYS` | `30` | Trash retention |
 | `PCMANFM_MAX_UPLOAD_MB` / `PCMANFM_MAX_ZIP_MB` | `102400` / `12288` | Largest upload request / zip |
 | `PCMANFM_SCAN_EXCLUDE` | empty | Folders that Search and Recent skip |
-| `PCMANFM_HEALTH_SECONDS` | `30` | How often the optional services are re-checked |
+| `PCMANFM_AUTH_FILE` | unset | Users file for the optional built-in login |
 
-The full table (scan budgets, worker counts, size caps) and the allowlist rules are in
+The full table (scan budgets, load limits, size caps) and the allowlist rules are in
 [documents/CONFIGURATION.md](documents/CONFIGURATION.md).
 
 ## Layout
@@ -204,6 +208,6 @@ deliberately kept out of the commit history.
 See [CREDITS.md](CREDITS.md) for the projects this builds on.
 
 MIT, see [LICENSE](LICENSE). The same list is in **Help > About**. Modelled on PCManFM (GPL-2.0; no code taken).
-Built on Axum, Tokio and Hyper (MIT), Serde, image, syntect and two-face, age, zip, tar and flate2 (MIT / Apache-2.0),
+Built on Axum, Tokio and Hyper (MIT), Serde, image, syntect and two-face, age, argon2, zip, tar and flate2 (MIT / Apache-2.0),
 pulldown-cmark (MIT), rusqlite with SQLite (MIT / public domain) and anydoc (MIT). The container also uses FFmpeg (LGPL/GPL),
-LibreOffice (MPL-2.0), unar (LGPL-2.1+), libheif (LGPL-3.0) and ExifTool (Artistic/GPL) as separate programs.
+LibreOffice (MPL-2.0), unar (LGPL-2.1+), libheif (LGPL-3.0), libwebp (BSD-3-Clause), Poppler (GPL-2.0+) and ExifTool (Artistic/GPL) as separate programs.

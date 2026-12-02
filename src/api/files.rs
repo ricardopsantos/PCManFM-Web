@@ -130,6 +130,10 @@ pub async fn list(State(app): State<Arc<App>>, Query(q): Params) -> ApiResult<Re
             let max = app2.settings.max_list_entries;
 
             let dir = open_checked(g.folders, &r.path, Want::Dir)?;
+            // R148: a save, copy, move or rotate cut off by a crash leaves its `.pcmanfm-*` temporary file beside the
+            // target; a day on nothing can still be writing it, so a listing of a folder we may write removes it.
+            let sweep_before = g.path_allowed(&r.path, Perm::Write)
+                .then(|| SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0) - 86400.0);
             let mut items = Vec::new();
             let mut reader = rustix::fs::Dir::read_from(&dir)?;
             while let Some(de) = reader.read() {
@@ -148,6 +152,12 @@ pub async fn list(State(app): State<Arc<App>>, Query(q): Params) -> ApiResult<Re
                     t => t == FileType::Symlink,
                 };
                 let follow = rustix::fs::statat(&dir, raw, AtFlags::empty()).ok();
+                if let (Some(cutoff), Some(st)) = (sweep_before, follow.as_ref()) {
+                    let file = !link && FileType::from_raw_mode(st.st_mode as _) == FileType::RegularFile;
+                    if file && raw.starts_with(b".pcmanfm-") && mtime(st) < cutoff && rustix::fs::unlinkat(&dir, raw, AtFlags::empty()).is_ok() {
+                        continue;
+                    }
+                }
                 items.push(Item { name, raw: raw.to_vec(), link, follow });
             }
             items.sort_by_cached_key(|it| it.name.to_lowercase());

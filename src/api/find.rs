@@ -413,7 +413,9 @@ fn find_events(app: &App, g: &Guard, roots: &[PathBuf], q: &FindQuery, a: &Args,
         if q.after.is_some_and(|t| mt < t) || q.before.is_some_and(|t| mt >= t) {
             return true;
         }
-        let Some(mut hit) = entry_info_path(g, f.path) else { return true };
+        // The row (an lstat, and a realpath for a link) is built only for a hit: it was built for every file a content
+        // search read, matching or not.
+        let mut content: Option<(usize, String, u64)> = None;
         if !q.terms.is_empty() {
             if g.is_secret_file(f.path) || f.st.st_size as u64 > *MAX_FIND_FILE_BYTES {
                 return true;
@@ -480,7 +482,11 @@ fn find_events(app: &App, g: &Guard, roots: &[PathBuf], q: &FindQuery, a: &Args,
                 return true;
             }
             let (line, text) = first.unwrap_or_default();
-            hit["line"] = if doc { Value::Null } else { json!(line) };
+            content = Some((if doc { 0 } else { line }, text, count));
+        }
+        let Some(mut hit) = entry_info_path(g, f.path) else { return true };
+        if let Some((line, text, count)) = content {
+            hit["line"] = if line == 0 { Value::Null } else { json!(line) };
             hit["text"] = json!(text);
             hit["hits"] = json!(count);
         }

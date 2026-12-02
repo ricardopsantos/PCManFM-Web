@@ -42,9 +42,19 @@ async fn serve(settings: config::Settings) {
     let addr = format!("{}:{}", settings.host, settings.port);
     let workers = settings.workers;
     let app = app::App::new(settings);
+    // R499: clean up after a move across disks that a crash or power cut interrupted
+    let notes = fsops::journal::init(app.settings.state_dir.join("move-journal"));
+    let swept = fsops::journal::recover(&notes);
+    if swept > 0 {
+        eprintln!("removed {swept} partial copies of interrupted moves");
+    }
     sweep::start(app.clone());
     let listener = tokio::net::TcpListener::bind(&addr).await.unwrap_or_else(|e| panic!("cannot listen on {addr}: {e}"));
     eprintln!("PCManFM-Web {} (Rust edition) on http://{addr}, {workers} filesystem workers", config::VERSION);
+    // No login of its own: anything but loopback must sit behind an authenticating reverse proxy.
+    if listener.local_addr().is_ok_and(|a| !a.ip().to_canonical().is_loopback()) {
+        eprintln!("WARNING: listening on {addr}, not loopback. PCManFM-Web has no login: put an authenticating reverse proxy in front of it, or set PCMANFM_HOST=127.0.0.1");
+    }
     let env = |n: &str, d: u64| std::env::var(n).ok().map(|v| v.trim().parse::<u64>().unwrap_or_else(|_| panic!("{n} must be a number"))).unwrap_or(d);
     let listener = conn::Limited::new(listener, env("PCMANFM_MAX_CONNECTIONS", 512) as usize, std::time::Duration::from_secs(env("PCMANFM_IDLE_SECONDS", 330)));
     use axum::serve::ListenerExt;

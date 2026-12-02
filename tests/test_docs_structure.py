@@ -1,4 +1,4 @@
-# summary: R461 - the README files link every document of their audience, every relative link resolves, and REQUIREMENTS.md indexes every requirement exactly once.
+# summary: R461 - the README files link every document of their audience, every relative link in the docs resolves, and REQUIREMENTS.md indexes every requirement exactly once; R465 - the public docs do not name the private integrations.
 import re
 from pathlib import Path
 
@@ -16,9 +16,20 @@ def links(path):
 
 
 def test_relative_links_resolve():
-    for md in (ROOT / "README.md",):
+    docs = [ROOT / n for n in ("README.md", "REQUIREMENTS.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md")]
+    docs += [*(ROOT / "documents").glob("*.md"), *(ROOT / "docs").glob("*.md"), *(ROOT / "requirements").glob("*.md")]
+    for md in (d for d in docs if d.exists()):
         for l in links(md):
-            assert (md.parent / l).exists(), f"{md.name}: broken link {l}"
+            assert (md.parent / l).exists(), f"{md.relative_to(ROOT)}: broken link {l}"
+
+
+def test_r465_the_public_docs_do_not_name_the_private_integrations():
+    # The code stays (and docs/ describes it for developers); README, documents/ and the example switches do not.
+    for f in [ROOT / "README.md", ROOT / "config" / "features.yml.example", *(ROOT / "documents").glob("*.md")]:
+        if f.name.startswith("CHANGELOG"):
+            continue
+        t = f.read_text().lower()
+        assert "webmacdown" not in t and "editor token" not in t, f.name
 
 
 def test_readme_screenshots_exist_and_show_the_viewers():

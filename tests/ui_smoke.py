@@ -335,7 +335,8 @@ def scenario(page, tag):
         const ta = document.querySelector('#ed textarea'); if (!ta) return 'no editor';
         ta.value = 'edited by {tag}'; [...document.querySelectorAll('#ed .btn')].find(b => b.textContent === 'Save').click(); {WAIT}
         const d = await api('GET', '/api/read', {{params: {{path: it.path}}}});
-        return d.content === 'edited by {tag}' || d.content;""")
+        document.querySelector('#ed').close(); {WAIT}   // Save keeps the editor open: left there, the next check typed into it behind the new one
+        return document.querySelector('#ed') ? 'editor still open' : d.content === 'edited by {tag}' || d.content;""")
     check(page, f"{tag}: editor tools (numbers, indent, undo, find, replace)", f"""
         const it = tab().items.find(i => i.name === 'notes.txt'); editText(it); {WAIT}
         const ta = document.querySelector('#ed textarea'), key = (k, o = {{}}) => ta.dispatchEvent(new KeyboardEvent('keydown', {{key: k, bubbles: true, cancelable: true, ...o}}));
@@ -351,7 +352,7 @@ def scenario(page, tag):
         const ok = ta.value === 'X bar X'; document.querySelector('#ed').close(); {WAIT}
         return ok || 'replace all ' + ta.value;""")
     page.shot(f"{tag}-6-editor")
-    check(page, f"{tag}: dialogs fit the viewport", "const dl = document.querySelector('dialog[open]'); const b = dl.getBoundingClientRect(); const ok = b.width <= innerWidth && b.height <= innerHeight; document.querySelectorAll('dialog[open]').forEach(x => x.close()); return ok || [b.width, b.height];")
+    check(page, f"{tag}: dialogs fit the viewport", "editText(tab().items.find(i => i.name === 'notes.txt')); await new Promise(r => setTimeout(r, 350)); const dl = document.querySelector('dialog[open]'); const b = dl.getBoundingClientRect(); const ok = b.width <= innerWidth && b.height <= innerHeight; document.querySelectorAll('dialog[open]').forEach(x => x.close()); return ok || [b.width, b.height];")
     check(page, f"{tag}: natural sort (report 2 before report 10)", f"prefs.view = 'icon'; prefs.sort = 'name'; prefs.desc = false; await go(folders[0].path + '/Documents'); const n = {names}; await go(folders[0].path); return n.indexOf('report 2.txt') < n.indexOf('report 10.txt') && n.indexOf('report 10.txt') < n.indexOf('report 20.txt') || n;")
     check(page, f"{tag}: truncated listing is announced", "await go(folders[0].path + '/Music'); const t = document.querySelector('#st-l').textContent; await go(folders[0].path); return /of 9000 entries/.test(t) || t;")
     check(page, f"{tag}: saving keeps CRLF line endings", f"""
@@ -916,7 +917,7 @@ def phase10(page, tag):
         }});
         const files = Array.from({{length: 32}}, (x, i) => ({{file: new File(['data' + i], 'f' + String(i).padStart(2, '0') + '.jpg'), rel: 'f' + String(i).padStart(2, '0') + '.jpg'}}));
         const run = uploadFiles(home + '/Music', files); await new Promise(r => setTimeout(r, 15));
-        const barShown = !document.querySelector('#upbar').hidden && /Uploading 32 files/.test(document.querySelector('#up-t').textContent);
+        const barShown = !document.querySelector('#upbar').hidden && /Uploading 32 files/.test(document.querySelector('.up-t').textContent);
         for (let i = 0; i < 60 && !document.querySelector('dialog[open]'); i++) await new Promise(r => setTimeout(r, 50));
         let d = {top}; if (!d || !/2 files already exist/.test(d.textContent)) return 'no conflict question: ' + (d && d.textContent);
         B('Skip').click();
@@ -924,15 +925,15 @@ def phase10(page, tag):
         d = {top}; const head = d.querySelector('.dh small').textContent, rows = [...d.querySelectorAll('.row2')].map(r => r.textContent);
         if (head !== '25 uploaded, 2 skipped, 5 not uploaded' || !{fits}) return head;
         if (!rows[0].includes('failed: write is not permitted here') || rows.length !== 32 || !rows.some(r => /f22\.jpgskipped: already there/.test(r)) || !rows.some(r => r === 'f07.jpguploaded')) return rows.slice(0, 8);
-        if (peak < 2 || peak > 6 || !barShown || !document.querySelector('#upbar').hidden) return ['in flight at once: ' + peak, barShown];
+        if (peak < 2 || peak > 5 || !barShown || !document.querySelector('#upbar').hidden) return ['in flight at once: ' + peak, barShown];
         // Retry sends only the five that failed
         const before = log.length; window.xhrUpload = (form) => {{ log.push(form.getAll('paths').join()); return Promise.resolve({{status: 'ok', saved: form.getAll('paths').map(n => home + '/Music/' + n), replaced: [], skipped: []}}); }};
         B('Retry Failed (5)').click();
-        for (let i = 0; i < 60 && (UPLOAD.run || !document.querySelector('dialog[open]')); i++) await new Promise(r => setTimeout(r, 50));
+        for (let i = 0; i < 60 && (UPLOAD.runs.size || !document.querySelector('dialog[open]')); i++) await new Promise(r => setTimeout(r, 50));
         // two were skipped, so the result is shown again, now with nothing left to retry
         d = {top}; const after = d.querySelector('.dh small').textContent, noRetry = !B('Retry Failed (5)'); d.close(); await run; {WAIT}
         const resent = log.slice(before).join(), clean = after === '30 uploaded, 2 skipped' && noRetry && !document.querySelector('dialog[open]') && UPLOAD.last.entries.every(e => e.state === 'uploaded' || e.state === 'skipped');
-        window.xhrUpload = real; UPLOAD.files = 100; UPLOAD.retryMs = 1500;
+        window.xhrUpload = real; UPLOAD.files = 1; UPLOAD.retryMs = 1500;
         const menu = MENUS.Tools().find(i => i && i.label === 'Last Upload Result…');
         return (resent === 'f10.jpg,f11.jpg,f12.jpg,f13.jpg,f14.jpg' && clean && !menu.disabled) || [resent, clean];""")
     check(page, f"{tag}: Cancel stops an upload and says what was not sent", rf"""
@@ -940,11 +941,63 @@ def phase10(page, tag):
         window.xhrUpload = (form, onProgress, register) => new Promise((res, rej) => {{ const x = {{abort() {{ const e = new Error('Upload failed: cannot reach the server'); e.status = 0; rej(e); }}}}; register(x); }});
         const files = Array.from({{length: 10}}, (x, i) => ({{file: new File(['d'], 'g' + i + '.jpg'), rel: 'g' + i + '.jpg'}}));
         const run = uploadFiles(home + '/Music', files); await new Promise(r => setTimeout(r, 60));
-        document.querySelector('#up-x').click();
+        document.querySelector('.up-x').click();
         for (let i = 0; i < 60 && !document.querySelector('dialog[open]'); i++) await new Promise(r => setTimeout(r, 50));
         const d = {top}, head = d.querySelector('.dh small').textContent, states = new Set(UPLOAD.last.entries.map(e => e.state));
-        d.close(); await run; window.xhrUpload = real; UPLOAD.files = 100; await go(home);
-        return (head === '0 uploaded, 10 not uploaded' && states.size === 1 && states.has('cancelled') && !UPLOAD.run) || [head, [...states]];""")
+        d.close(); await run; window.xhrUpload = real; UPLOAD.files = 1; await go(home);
+        return (head === '0 uploaded, 10 not uploaded' && states.size === 1 && states.has('cancelled') && !UPLOAD.runs.size) || [head, [...states]];""")
+
+    check(page, f"{tag}: a big file goes up in parts, goes on after a lost one, and a second upload runs beside it (R502, R503)", rf"""
+        const home = folders[0].path, real = xhrUpload, offs = [], wait = ms => new Promise(r => setTimeout(r, ms));
+        await go(home + '/Music'); {WAIT} UPLOAD.retryMs = 5; let lost = 0, staged = '', second = false;
+        window.xhrUpload = async (form, onProgress, register, url) => {{
+          await wait(40);
+          if (url) {{
+            const q = new URL(url, location).searchParams, off = +q.get('offset'); offs.push(off);
+            if (off > 0 && !lost++) {{ const e = new Error('cannot reach the server'); e.status = 0; throw e; }}
+            return {{received: off + form.size}};
+          }}
+          if (form.get('staged')) staged = form.get('staged'); else second = document.querySelectorAll('#upbar .up').length === 2;
+          return {{status: 'ok', results: form.getAll('paths').map(n => ({{state: 'uploaded', name: n}}))}};
+        }};
+        const size = 20 * 1024 * 1024, a = uploadFiles(home + '/Music', [{{file: new File([new Uint8Array(size)], 'big.bin'), rel: 'big.bin'}}]);
+        const b = uploadFiles(home + '/Music', [{{file: new File(['x'], 's.txt'), rel: 's.txt'}}]);
+        await Promise.all([a, b]); window.xhrUpload = real; UPLOAD.retryMs = 1500;
+        const M = 8 * 1024 * 1024, ok = offs.join() === [0, M, M, 2 * M].join() && staged.endsWith(':' + size) && second && !UPLOAD.runs.size && document.querySelector('#upbar').hidden;
+        await go(home); return ok || [offs, staged, second];""")
+
+    check(page, f"{tag}: a big file picked again after a refresh goes on where it stopped (R505)", rf"""
+        const home = folders[0].path, real = xhrUpload, M = 8 * 1024 * 1024, offs = [], ids = new Set(); localStorage.removeItem(PARTS_KEY);
+        const file = new File([new Uint8Array(20 * 1024 * 1024)], 'r.bin', {{lastModified: 5}}), one = () => [{{file, rel: 'r.bin'}}];
+        window.xhrUpload = (form, p, reg, url) => {{
+          if (!url) return Promise.resolve({{status: 'ok', results: [{{state: 'uploaded', name: 'r.bin'}}]}});
+          const q = new URL(url, location).searchParams; offs.push(+q.get('offset')); ids.add(q.get('id'));
+          return offs.length === 2 ? new Promise(() => {{}}) : Promise.resolve({{received: +q.get('offset') + form.size}});
+        }};
+        uploadFiles(home + '/Music', one()); await new Promise(r => setTimeout(r, 60));
+        UPLOAD.runs.clear(); UPLOAD.busy = 0; document.querySelector('#upbar').replaceChildren();   // what a refresh forgets
+        await uploadFiles(home + '/Music', one()); window.xhrUpload = real;
+        return (offs.join() === [0, M, M, 2 * M].join() && ids.size === 1 && localStorage.getItem(PARTS_KEY) === '{{}}') || [offs, ids.size, localStorage.getItem(PARTS_KEY)];""")
+    check(page, f"{tag}: the upload bar names each file being sent, with its size and progress (R506)", rf"""
+        const home = folders[0].path, real = xhrUpload, go1 = [];
+        window.xhrUpload = (form, p, reg, url) => new Promise(res => {{ p(0.5); go1.push(() => res(url ? {{received: 8 * 1024 * 1024}} : {{status: 'ok', results: [{{state: 'uploaded', name: form.get('paths')}}]}})); }});
+        const a = uploadFiles(home + '/Music', [{{file: new File([new Uint8Array(4096)], 'one.txt'), rel: 'one.txt'}}, {{file: new File([new Uint8Array(2048)], 'two.txt'), rel: 'two.txt'}}]);
+        await new Promise(r => setTimeout(r, 30));
+        const rows = [...document.querySelectorAll('.upf')].map(e => [...e.children].map(c => c.textContent || c.value).join(' ')), head = document.querySelector('.up-t').textContent;
+        const fit = document.querySelector('#upbar').scrollWidth <= innerWidth;
+        go1.forEach(f => f()); await a; window.xhrUpload = real;
+        return (rows.length === 2 && /^one\.txt .*\(50%\) 50$/.test(rows[0]) && /^two\.txt/.test(rows[1]) && head.includes(fmtSize(6144)) && fit && !document.querySelector('.upf')) || [rows, head, fit];""")
+    check(page, f"{tag}: five files upload at once over all uploads, the rest queue and start as one ends (R504)", rf"""
+        const home = folders[0].path, real = xhrUpload, wait = ms => new Promise(r => setTimeout(r, ms)), open = []; let peak = 0;
+        window.xhrUpload = form => new Promise(res => {{ open.push(() => res({{status: 'ok', results: [{{state: 'uploaded', name: form.get('paths')}}]}})); peak = Math.max(peak, open.length); }});
+        const some = (p, n) => Array.from({{length: n}}, (x, i) => ({{file: new File(['x'], p + i), rel: p + i}}));
+        const a = uploadFiles(home + '/Music', some('a', 4)), b = uploadFiles(home + '/Music', some('b', 4)); await wait(30);
+        const five = open.length, queued = [...document.querySelectorAll('.up-t')].map(e => e.textContent).join('|');
+        open.shift()(); await wait(30); const refilled = open.length;
+        while (open.length) {{ open.shift()(); await wait(10); }}
+        await Promise.all([a, b]); window.xhrUpload = real;
+        const ok = five === 5 && peak === 5 && refilled === 5 && /3 queued/.test(queued) && UPLOAD.busy === 0 && !UPLOAD.queue.length;
+        return ok || [five, peak, refilled, queued, UPLOAD.busy];""")
 
 
 def phase11(page, tag):

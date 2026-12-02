@@ -4,6 +4,10 @@ services:
     build: .
     container_name: pcmanfm-web
     restart: unless-stopped
+    # R498: a ceiling for the whole container, and no process in it may gain privileges
+    mem_limit: ${PCMANFM_MEM_LIMIT:-3g}
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "127.0.0.1:9530:9530"
     environment:

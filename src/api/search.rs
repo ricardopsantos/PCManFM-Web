@@ -1,4 +1,4 @@
-//! Search and navigation: `/api/search-names`, `/api/search` (and, as they land, the rest of M4).
+//! Name and content search: `/api/search-names` and `/api/search`, and the walk the other scans share (`src/api/nav.rs`).
 //!
 //! The walk is the Python edition's walk() over descriptors: breadth first, never following a link, every folder
 //! opened beneath the search root with openat2(RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS), so a folder swapped for a link
@@ -489,12 +489,19 @@ fn content_search(app: &App, g: &Guard, roots: &[PathBuf], needle: &str, cancel:
             Ok(fd) => fd,
             Err(_) => return true,
         };
+        // The first 8 KiB decide binary, and only a text file is read on: every binary file (a video, a disk image)
+        // was read whole first, and counted against the byte budget, which then ended the search early.
+        let mut file = std::fs::File::from(fd);
         let mut data = Vec::new();
-        if std::fs::File::from(fd).take(*MAX_SEARCH_FILE_BYTES + 1).read_to_end(&mut data).is_err() {
+        if (&mut file).take(8192).read_to_end(&mut data).is_err() {
+            return true;
+        }
+        let binary = data.contains(&0);
+        if !binary && file.take(*MAX_SEARCH_FILE_BYTES + 1 - data.len() as u64).read_to_end(&mut data).is_err() {
             return true;
         }
         read += data.len() as u64;
-        if data[..data.len().min(8192)].contains(&0) {
+        if binary {
             if read > *MAX_SEARCH_TOTAL_BYTES {
                 sum.bytes_capped = true;
                 return false;
@@ -503,6 +510,16 @@ fn content_search(app: &App, g: &Guard, roots: &[PathBuf], needle: &str, cancel:
         }
         sum.files_scanned += 1;
         let text = String::from_utf8_lossy(&data);
+        // Most files do not hold the needle: one pass over the whole text settles that, instead of normalising and
+        // lowercasing a copy of every line. A needle without a line break that is in some line is in the whole text.
+        let one_line = !needle.contains(|c: char| matches!(c, '\n' | '\r' | '\x0b' | '\x0c' | '\x1c' | '\x1d' | '\x1e' | '\u{85}' | '\u{2028}' | '\u{2029}'));
+        if one_line && !nfc(&text).to_lowercase().contains(needle) {
+            if read > *MAX_SEARCH_TOTAL_BYTES {
+                sum.bytes_capped = true;
+                return false;
+            }
+            return true;
+        }
         let path = f.path.to_string_lossy().into_owned();
         for (n, line) in py_splitlines(&text).into_iter().enumerate() {
             if nfc(line).to_lowercase().contains(needle) {

@@ -3,6 +3,16 @@
 Release notes for people. The version is `version` in `Cargo.toml` and shows in Help > About. The detail behind each
 change, with its requirement number, is in [CHANGELOG_TECHNICAL.md](CHANGELOG_TECHNICAL.md).
 
+## Unreleased
+
+- Old previews are cleaned up again. Since 2.0.0 the thumbnail, video, HEIC and office caches only grew; they are
+  pruned by age and size at start-up and every `PCMANFM_SWEEP_HOURS` (6), and day-old temporary files left in a
+  folder are removed again.
+- Find Files (Advanced) searches inside PDFs in the Docker image too (it now includes `pdftotext`).
+- The passphrase meter follows the theme's colours.
+- Help > Keyboard Shortcuts lists Ctrl+Alt+N (new empty file) and Menu / Shift+F10 (context menu).
+- The documents describe 2.0: every setting, every route, every menu item, the built-in login.
+
 ## 2.0.0: the Rust backend
 
 - The backend is rewritten in Rust (Axum on Tokio) and ships as one binary. The page, the API and the configuration

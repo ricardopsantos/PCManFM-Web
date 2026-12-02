@@ -7,7 +7,7 @@ use std::ffi::{OsStr, OsString};
 use std::os::fd::{AsRawFd, BorrowedFd, OwnedFd};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Stdio};
 use std::sync::{Condvar, LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -243,8 +243,8 @@ pub fn run_tool(prog: &str, args: &[OsString], keep: &[&OwnedFd], timeout: f64, 
         None
     };
     let raws: Vec<i32> = keep.iter().map(|f| f.as_raw_fd()).collect();
-    let mut cmd = Command::new(prog);
-    cmd.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0);
+    let mut cmd = super::isolate::command(prog, args, timeout); // R497: no network, memory and CPU ceilings
+    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0);
     // SAFETY: only fcntl between fork and exec.
     unsafe {
         cmd.pre_exec(move || {
@@ -289,8 +289,8 @@ pub fn run_capture_with(prog: &str, args: &[OsString], keep: &[&OwnedFd], stdin:
         return None;
     }
     let raws: Vec<i32> = keep.iter().map(|f| f.as_raw_fd()).collect();
-    let mut cmd = Command::new(prog);
-    cmd.args(args).stdin(stdin.map(Stdio::from).unwrap_or_else(Stdio::null)).stdout(Stdio::piped()).stderr(Stdio::null()).process_group(0);
+    let mut cmd = super::isolate::command(prog, args, timeout); // R497
+    cmd.stdin(stdin.map(Stdio::from).unwrap_or_else(Stdio::null)).stdout(Stdio::piped()).stderr(Stdio::null()).process_group(0);
     // SAFETY: only fcntl between fork and exec.
     unsafe {
         cmd.pre_exec(move || {

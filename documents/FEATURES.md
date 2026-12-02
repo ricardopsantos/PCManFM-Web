@@ -36,13 +36,13 @@ PDFs open in the browser's own PDF viewer, with thumbnails, zoom and print:
 
 | Kind | How |
 |---|---|
-| Images | thumbnails and a full-size viewer; HEIC / HEIF too (`pillow-heif`) |
+| Images | thumbnails and a full-size viewer; HEIC / HEIF too (`heif-dec`, libheif-examples) |
 | Video | poster frames; videos a browser cannot play are converted (`ffmpeg`) |
 | PDF, Markdown, HTML | in the viewer; Markdown is rendered, HTML is sandboxed |
-| Code, logs, CSV | syntax colouring (Pygments), a log viewer, a sortable CSV table |
-| Office documents | converted to PDF with LibreOffice, or a text view (`firecrawl-anydoc`) without it |
-| Archives | ZIP, RAR and 7z are listed without unpacking and extracted on demand (`unar`) |
-| Contacts, SQLite | a contact card for `.vcf`; the first rows of a SQLite file |
+| Code, logs, CSV | syntax colouring (syntect with two-face's languages), a log viewer, a sortable CSV table |
+| Office documents | converted to PDF with LibreOffice, or a built-in text view without it |
+| Archives | ZIP and tar (gz, bz2, xz) are listed without unpacking and extracted on demand; RAR and 7z too through `unar` / `lsar` |
+| Contacts, SQLite | a contact card for `.vcf`; a SQLite file's tables and the first rows of each, read-only |
 
 Next / previous / delete work inside every viewer (J / K on the keyboard).
 
@@ -72,6 +72,14 @@ a format the browser cannot play is converted with `ffmpeg` first. Both work at 
 - **Trash:** deleting moves to a trash first (30 days by default); restore to the old place or to another folder.
   Shift+Del deletes for good. **Undo** shows after rename, move and delete.
 - **Checksums**, **Properties** (every EXIF tag, video details, permissions), **folder sizes** and *Contents by Size*.
+- **Disk Report** (Tools): free space on the disk, then the biggest folders and files under the open folder, hidden
+  ones included; a row opens its folder.
+
+## Editing text
+
+**Edit** opens a text file in the built-in editor: line numbers, Undo and Redo, Find and Replace (Ctrl+F / Ctrl+H,
+regular expressions), Go to line (Ctrl+G), Wrap, text size, tab width, indenting and line moves, and a status bar.
+Saving refuses to overwrite a file that changed on disk without asking, and Escape asks before throwing edits away.
 
 ## Photo tools
 
@@ -92,7 +100,7 @@ and never overwrites the original in a way you cannot undo.
 
 - **Find Files** (F3): by name in the current folder tree.
 - **Find Files (Advanced)** (Shift+F3): name, content (any / all words, phrases, regex, whole word, case), extension,
-  folder, hidden files, size, date, type, `.gitignore`, optional text inside PDFs and office files; results are
+  folder, hidden files, size, date, type, `.gitignore`, optional text inside PDFs (`pdftotext`) and office files; results are
   grouped by folder; searches can be saved.
 - **Find Duplicate Files** (choose which copy stays), **Find by Date**, **Recently Modified / Created**.
 

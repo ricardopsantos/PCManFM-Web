@@ -1,3 +1,4 @@
+pub mod isolate;
 pub mod archive;
 pub mod crypt;
 pub mod cryptfmt;

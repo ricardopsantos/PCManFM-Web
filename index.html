@@ -252,8 +252,11 @@ iframe.doc{width:min(88vw,860px);height:68vh;border:1px solid var(--line);border
 .it .em{position:absolute;left:-2px;bottom:-2px;font-size:calc(var(--ico)*.42);background:var(--view);border-radius:var(--r-sm);display:flex}
 .res div.on{background:var(--sel);color:var(--sel-fg)}
 .res div.on small{color:inherit}
-#upbar,#opbar{display:flex;gap:var(--sp);align-items:center;padding:var(--sp-half) var(--sp);background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+#upbar .up,#upbar .upf,#opbar{display:flex;gap:var(--sp);align-items:center;padding:var(--sp-half) var(--sp);background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 #upbar[hidden],#opbar[hidden]{display:none}
+#upbar .upf{border-bottom:0;padding-left:calc(var(--sp)*2)}
+#upbar .upf .up-s{flex:none;color:var(--dim);font-variant-numeric:tabular-nums}
+@media (max-width:640px){#upbar .upf{flex-wrap:wrap}#upbar .upf .up-n{flex-basis:100%}}
 #upbar span,#opbar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #upbar progress,#opbar progress{flex:none;width:min(30vw,180px)}
 .res div.dis{opacity:.45}
@@ -345,36 +348,36 @@ select:not([multiple]):not([size]){appearance:none;-webkit-appearance:none;paddi
 
 <div id="menubar"></div>
 <div id="toolbar">
-  <button class="tb" id="sidebtn" title="Side pane"><svg class="i"><use href="#i-side"/></svg></button>
-  <button class="tb" id="b-newtab" title="New tab"><svg class="i"><use href="#i-newtab"/></svg></button>
-  <button class="tb" id="b-back" title="Back (Alt+Left)"><svg class="i"><use href="#i-back"/></svg></button>
-  <button class="tb" id="b-fwd" title="Forward (Alt+Right)"><svg class="i"><use href="#i-fwd"/></svg></button>
-  <button class="tb" id="b-up" title="Parent folder (Alt+Up)"><svg class="i"><use href="#i-up"/></svg></button>
-  <button class="tb" id="b-home" title="Home"><svg class="i"><use href="#i-home"/></svg></button>
+  <button class="tb" id="sidebtn" title="Side pane" aria-label="Side pane"><svg class="i"><use href="#i-side"/></svg></button>
+  <button class="tb" id="b-newtab" title="New tab" aria-label="New tab"><svg class="i"><use href="#i-newtab"/></svg></button>
+  <button class="tb" id="b-back" title="Back (Alt+Left)" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
+  <button class="tb" id="b-fwd" title="Forward (Alt+Right)" aria-label="Forward"><svg class="i"><use href="#i-fwd"/></svg></button>
+  <button class="tb" id="b-up" title="Parent folder (Alt+Up)" aria-label="Parent folder"><svg class="i"><use href="#i-up"/></svg></button>
+  <button class="tb" id="b-home" title="Home" aria-label="Home"><svg class="i"><use href="#i-home"/></svg></button>
   <input id="path" type="text" spellcheck="false" autocomplete="off" aria-label="Location">
   <div id="crumbs" hidden></div>
-  <button class="tb" id="selbtn" title="Selection mode"><svg class="i"><use href="#i-check"/></svg></button>
-  <button class="tb" id="b-recent" title="Recent files"><svg class="i"><use href="#i-recent"/></svg></button>
-  <button class="tb" id="b-filter" title="Filter this folder (Ctrl+F)"><svg class="i"><use href="#i-filter"/></svg></button>
-  <button class="tb" id="b-hidden" title="Show hidden files (Ctrl+H)" aria-pressed="false"><svg class="i"><use href="#i-eye"/></svg></button>
-  <button class="tb" id="b-reload" title="Reload (F5)"><svg class="i"><use href="#i-reload"/></svg></button>
+  <button class="tb" id="selbtn" title="Selection mode" aria-label="Selection mode"><svg class="i"><use href="#i-check"/></svg></button>
+  <button class="tb" id="b-recent" title="Recent files" aria-label="Recent files"><svg class="i"><use href="#i-recent"/></svg></button>
+  <button class="tb" id="b-filter" title="Filter this folder (Ctrl+F)" aria-label="Filter this folder"><svg class="i"><use href="#i-filter"/></svg></button>
+  <button class="tb" id="b-hidden" title="Show hidden files (Ctrl+H)" aria-label="Show hidden files" aria-pressed="false"><svg class="i"><use href="#i-eye"/></svg></button>
+  <button class="tb" id="b-reload" title="Reload (F5)" aria-label="Reload"><svg class="i"><use href="#i-reload"/></svg></button>
 </div>
 <div id="busybar" hidden><i></i></div>
 <div id="stale" hidden>A newer version of this page is available. <button class="btn" type="button" id="stale-go">Reload</button></div>
-<div id="opbar" hidden><span id="op-t"></span><progress id="op-p" max="100" value="0"></progress><button class="btn" type="button" id="op-x">Stop</button></div>
-<div id="upbar" hidden><span id="up-t"></span><progress id="up-p" max="100" value="0"></progress><button class="btn" type="button" id="up-x">Cancel</button></div>
+<div id="opbar" hidden><span id="op-t"></span><progress id="op-p" max="100" value="0" aria-label="Operation progress"></progress><button class="btn" type="button" id="op-x">Stop</button></div>
+<div id="upbar" hidden></div>
 <div id="tabs"></div>
 <div id="filterbar" hidden><input id="fq" type="search" spellcheck="false" autocomplete="off" placeholder="Filter by name" aria-label="Filter by name"><select id="fk" aria-label="Filter by kind">
   <option value="">All kinds</option><option value="folder">Folders</option><option value="image">Images</option><option value="video">Videos</option><option value="audio">Audio</option>
   <option value="document">Documents</option><option value="text">Text</option><option value="archive">Archives</option><option value="other">Other</option></select>
-  <button class="tb" id="fx" title="Close the filter (Esc)">✕</button></div>
+  <button class="tb" id="fx" title="Close the filter (Esc)" aria-label="Close the filter">✕</button></div>
 <div id="main">
-  <div id="side"><select id="sidemode"><option value="places">Places</option><option value="tree">Directory Tree</option></select><div id="sidelist"></div></div>
+  <div id="side"><select id="sidemode" aria-label="Side pane shows"><option value="places">Places</option><option value="tree">Directory Tree</option></select><div id="sidelist"></div></div>
   <div id="view" tabindex="0"><div id="band"></div></div>
   <div id="rail" hidden aria-hidden="true"></div><div id="railtip" hidden aria-hidden="true"></div>
 </div>
 <div id="status"><span id="st-l"></span><span id="st-busy" hidden></span><span id="st-r"></span></div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="filepick" multiple hidden>
 <input type="file" id="dirpick" webkitdirectory hidden>
 
@@ -567,6 +570,8 @@ function toast(msg, err, undo) {
   // has to live inside the open dialog to be seen at all.
   const host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
   if (t.parentNode !== host) host.append(t);
+  t.setAttribute('role', err ? 'alert' : 'status');  // R500: an error interrupts a screen reader, news waits
+  t.setAttribute('aria-live', err ? 'assertive' : 'polite');
   t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
   if (undo) t.append(' ', h('button', {type: 'button', class: 'toast-undo', onclick: async () => { t.style.display = 'none'; try { await undo(); } catch (e) { fail(e); } }}, 'Undo'));
   clearTimeout(toastTimer);
@@ -1107,8 +1112,12 @@ function status() {
   $('#st-l').textContent = left;
   $('#st-r').textContent = isReal(t.path) && diskInfo.path === t.path ? diskInfo.text : '';
   if (isReal(t.path) && diskInfo.path !== t.path) {
+    // Marked as asked at once: every status() until the answer came (each click, each step of a rubber-band
+    // drag) sent another /api/disk, and a folder whose answer failed asked again on every one.
     const p = t.path;
+    diskInfo = {path: p, text: ''};
     api('GET', '/api/disk', {params: {path: p}, quiet: true}).then(d => {
+      if (diskInfo.path !== p) return;
       diskInfo = {path: p, text: 'Free space: ' + fmtSize(d.free) + ' (Total: ' + fmtSize(d.total) + ')'};
       if (tab().path === p) $('#st-r').textContent = diskInfo.text;
     }).catch(() => {});
@@ -1509,14 +1518,21 @@ function movable(d) {
       d.classList.add('sized');
     }, e);
   });
-  addEventListener('resize', () => { if (d.isConnected && d.classList.contains('moved')) keep(); });
+  // Taken away with the dialog: one listener per dialog ever opened stayed on the window, each holding its dialog.
+  const onResize = () => { if (d.classList.contains('moved')) keep(); };
+  addEventListener('resize', onResize);
+  d.addEventListener('close', () => removeEventListener('resize', onResize), {once: true});
 }
+let dialogCount = 0;
 function dialog(title, body, buttons, opts = {}) {
   return new Promise(resolve => {
     const d = h('dialog', {id: opts.id || null});
     let result;
     const done = v => { result = v; d.close(); };
-    d.append(h('div', {class: 'dh'}, typeof title === 'string' ? h('span', {}, title) : title, opts.head || null),
+    const head = typeof title === 'string' ? h('span', {}, title) : title;
+    if (!head.id) head.id = 'dlg-title-' + (++dialogCount);  // R500: the dialog is announced by its title
+    d.setAttribute('aria-labelledby', head.id);
+    d.append(h('div', {class: 'dh'}, head, opts.head || null),
       h('div', {class: 'db' + (opts.bodyClass ? ' ' + opts.bodyClass : '')}, body),
       h('div', {class: 'df'}, (buttons || [{label: 'Close'}]).map(b => b.el = h('button', {class: 'btn' + (b.primary ? ' pri' : '') + (b.danger ? ' dang' : '') + (b.nav ? ' nav' : ''), type: 'button', title: b.title || null, 'data-nav': b.nav || null,
         onclick: async () => { try { const v = b.run ? await b.run() : b.value; if (v !== false) done(v === undefined ? b.value : v); } catch (e) { fail(e); } }}, b.label))));
@@ -1867,13 +1883,13 @@ const CRYPT_METHOD = v => '.crypt.tar format v' + v + ': AES-256-CBC encryption,
 function strength(pw) {
   const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter(r => r.test(pw)).length;
   const score = pw.length < 8 ? 0 : pw.length >= 20 ? 3 : pw.length >= 14 ? (kinds >= 2 ? 3 : 2) : pw.length >= 10 && kinds >= 3 ? 2 : 1;
-  return [['Too short: at least 8 characters', 'var(--danger, #c33)'], ['Weak: a longer phrase is safer', '#c80'], ['Good', '#3a3'], ['Strong', '#2a7']][score];
+  return [['Too short: at least 8 characters', 'var(--bad)'], ['Weak: a longer phrase is safer', 'var(--warn)'], ['Good', 'var(--ok)'], ['Strong', 'var(--ok)']][score];
 }
 async function askPassphrase(making, what, outName) {
-  const field = ph => h('input', {type: 'password', autocomplete: making ? 'new-password' : 'current-password', placeholder: ph, style: 'width:100%;margin-top:6px', spellcheck: 'false'});
+  const field = ph => h('input', {type: 'password', autocomplete: making ? 'new-password' : 'current-password', placeholder: ph, style: 'width:100%;margin-top:var(--sp-half)', spellcheck: 'false'});
   const a = field(making ? 'Passphrase (8+ characters)' : 'Passphrase'), b = making ? field('Repeat the passphrase') : null;
   if (!isMobile()) a.setAttribute('autofocus', '');
-  const meter = h('div', {style: 'font-size:12px;min-height:16px;margin-top:4px'}), err = h('div', {style: 'font-size:12px;min-height:16px;color:var(--danger, #c33)'});
+  const meter = h('div', {style: 'font-size:var(--fs-secondary);min-height:16px;margin-top:var(--sp-half)'}), err = h('div', {style: 'font-size:var(--fs-secondary);min-height:16px;color:var(--bad)'});
   const show = h('input', {type: 'checkbox', onchange: () => { for (const x of [a, b]) if (x) x.type = show.checked ? 'text' : 'password'; }});
   const check = () => {
     err.textContent = '';
@@ -1882,11 +1898,11 @@ async function askPassphrase(making, what, outName) {
     if (b.value && a.value !== b.value) err.textContent = 'The two passphrases differ';
   };
   for (const x of [a, b]) if (x) x.addEventListener('input', check);
-  const small = t => h('div', {style: 'font-size:12px;opacity:.8;margin-top:8px;line-height:1.4'}, t);
+  const small = t => h('div', {style: 'font-size:var(--fs-secondary);opacity:.8;margin-top:var(--sp-half);line-height:1.4'}, t);
   const body = h('div', {style: 'max-width:440px;min-width:280px'},
     h('div', {style: 'white-space:pre-wrap'}, making ? 'Encrypt ' + what + ' into "' + outName + '" in this folder. The originals are kept.' : 'Decrypt "' + what + '" into this folder.'),
-    a, b, meter, h('label', {style: 'display:block;font-size:13px'}, show, ' Show passphrase'), err,
-    h('details', {style: 'margin-top:6px'}, h('summary', {style: 'cursor:pointer;font-size:13px'}, 'How it is encrypted'),
+    a, b, meter, h('label', {style: 'display:block;font-size:var(--fs-body)'}, show, ' Show passphrase'), err,
+    h('details', {style: 'margin-top:var(--sp-half)'}, h('summary', {style: 'cursor:pointer;font-size:var(--fs-body)'}, 'How it is encrypted'),
       small(CRYPT_METHOD(encFormat || 6)),
       small('It all happens here, inside PCManFM on this server: the files and the passphrase go to no other app or service, and the passphrase is not stored.'),
       small(making ? 'Any tool that reads the .crypt.tar format opens it with the same passphrase. Nobody can open it without the passphrase, us included: if it is lost, so are the files.'
@@ -1935,7 +1951,7 @@ async function setCaptureDate(it) {
   const input = h('input', {type: 'datetime-local', step: '1', autofocus: true, value: local(known && !isNaN(known) ? known : new Date(it.mtime * 1000))});
   input.style.cssText = 'width:100%;padding:4px 8px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--view)';
   const ok = await dialog('Set Capture Date', [h('label', {}, 'Date and time ' + it.name + ' was taken:'), input,
-    h('div', {style: 'max-width:380px;color:var(--dim);margin-top:8px'}, known ? 'Written into the file. The picture itself is not touched.' : 'This file has no capture date yet; the suggestion is its modification time.')],
+    h('div', {style: 'max-width:380px;color:var(--dim);margin-top:var(--sp-half)'}, known ? 'Written into the file. The picture itself is not touched.' : 'This file has no capture date yet; the suggestion is its modification time.')],
     [{label: 'Cancel'}, {label: 'Set Date', primary: true, value: true}]);
   if (!ok || !input.value) return;
   const date = input.value.length === 16 ? input.value + ':00' : input.value;
@@ -2188,15 +2204,15 @@ async function editorTokens() {
   const make = ttl => async () => {
     const t = await api('POST', '/api/ext/tokens', {json: {ttl, scope: scope.value, folder: where.value || null}});
     const box = h('input', {type: 'text', readonly: '', value: t.token, style: 'width:100%;font-family:var(--mono,monospace)'});
-    fresh.replaceChildren(h('div', {style: 'margin-top:8px'}, 'Copy this token now; it is shown only once. Paste it in WebMacDown: Tools > Manage Tokens.'), box);
+    fresh.replaceChildren(h('div', {style: 'margin-top:var(--sp-half)'}, 'Copy this token now; it is shown only once. Paste it in WebMacDown: Tools > Manage Tokens.'), box);
     box.focus(); box.select();
     refill((await api('GET', '/api/ext/tokens')).tokens);
     return false;
   };
-  await dialog('Editor Tokens', h('div', {style: 'max-width:420px'}, h('div', {}, 'A token lets WebMacDown open (and, if you allow it, save) the files you edit there. Cancel it to stop that at once.'), list, h('label', {style: 'display:block;margin-top:8px'}, 'New token may: ', scope), h('label', {style: 'display:block;margin-top:8px'}, 'Where: ', where), fresh),
+  await dialog('Editor Tokens', h('div', {style: 'max-width:420px'}, h('div', {}, 'A token lets WebMacDown open (and, if you allow it, save) the files you edit there. Cancel it to stop that at once.'), list, h('label', {style: 'display:block;margin-top:var(--sp-half)'}, 'New token may: ', scope), h('label', {style: 'display:block;margin-top:var(--sp-half)'}, 'Where: ', where), fresh),
     [{label: 'Close'}, {label: 'New 1 month token', run: make('30d')}, {label: 'New 24 hour token', primary: true, run: make('24h')}]);
 }
-// R195: WebMacDown (this host, port 9561) edits the text files it supports. It is probed ahead of time, so the Edit click
+// R195: WebMacDown (this host, port PCMANFM_WEBMACDOWN_PORT, 9561 by default) edits the text files it supports. It is probed ahead of time, so the Edit click
 // can open its tab at once (a browser drops a window.open that waits for an answer); any failure leaves the built-in editor.
 // R479: the server writes its PCMANFM_WEBMACDOWN_PORT into the meta tag, the same port its CSP allows.
 const wmdPort = (document.querySelector('meta[name="webmacdown-port"]') || {}).content || '9561';
@@ -2361,7 +2377,7 @@ async function findByDate() {
   buttons.push(find);
   await dialog('Find by Date', [h('label', {}, 'Look at'), field, h('label', {}, 'From'), from, h('label', {}, 'to (inclusive)'), to,
     h('label', {class: 'c'}, scope, 'Only inside ' + (here ? titleOf(t.path) : 'the current folder')),
-    h('div', {style: 'max-width:380px;color:var(--dim);margin-top:8px'}, 'The date taken is the one inside the file (camera or phone). A file that only has the date it was copied here is not found by it.'), out],
+    h('div', {style: 'max-width:380px;color:var(--dim);margin-top:var(--sp-half)'}, 'The date taken is the one inside the file (camera or phone). A file that only has the date it was copied here is not found by it.'), out],
     [{label: 'Cancel'}, find]);
 }
 async function findDuplicates() {
@@ -2382,7 +2398,7 @@ async function findDuplicates() {
   }};
   // Which copy of each group stays (the others get ticked): the oldest, the newest, or the one inside a chosen folder.
   const keep = h('select', {}, h('option', {value: 'oldest'}, 'the oldest'), h('option', {value: 'newest'}, 'the newest'), h('option', {value: 'folder'}, 'the one in the folder…'));
-  const keepIn = h('input', {type: 'text', placeholder: 'folder (a part of its path is enough)', style: 'display:none;width:100%;margin-top:4px'});
+  const keepIn = h('input', {type: 'text', placeholder: 'folder (a part of its path is enough)', style: 'display:none;width:100%;margin-top:var(--sp-half)'});
   keep.addEventListener('change', () => { keepIn.style.display = keep.value === 'folder' ? '' : 'none'; });
   let found = [];
   const keeperOf = g => {
@@ -2868,7 +2884,7 @@ async function findAdvanced() {
   const after = h('input', {type: 'date'}), before = h('input', {type: 'date'});
   const hid = chk('Hidden files and folders', true), git = chk('Skip what .gitignore lists'), every = chk('Include build and vendor folders'), scope = chk('Only inside ' + (here ? titleOf(t.path) : 'the current folder'), here);
   if (!here) scope.i.disabled = true;
-  const row = (label, ...kids) => h('div', {style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0'}, h('span', {style: 'min-width:96px;color:var(--dim)'}, label), ...kids);
+  const row = (label, ...kids) => h('div', {style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:var(--sp-half) 0'}, h('span', {style: 'min-width:96px;color:var(--dim)'}, label), ...kids);
   const saved = h('select', {style: 'max-width:220px'}), out = h('div', {}), buttons = [];
   let savedList = [];
   const fields = () => ({name: name.value, nameMode: nameMode.value, nameCs: nameCs.i.checked, terms: terms.value, all: all.i.checked, rx: rx.i.checked, word: word.i.checked, cs: cs.i.checked, docs: docs.i.checked,
@@ -2942,7 +2958,7 @@ async function findAdvanced() {
   const body = h('div', {style: 'width:min(92vw,640px)'},
     row('Saved', saved, saveBtn, delBtn),
     row('Name', name, nameMode, nameCs.el),
-    h('div', {style: 'margin:4px 0'}, terms),
+    h('div', {style: 'margin:var(--sp-half) 0'}, terms),
     row('', all.el, rx.el, word.el, cs.el), row('', docs.el),
     row('Extensions', ext, xext), row('Skip folders', xdir), row('Type', type),
     row('Size (KB)', minKb, '–', maxKb), row('Modified', after, '–', before),
@@ -3105,7 +3121,7 @@ function preferences() {
 function shortcuts() {
   const rows = [['Enter / Space', 'Open'], ['Backspace / Alt+Up', 'Parent folder'], ['Alt+Left / Alt+Right', 'Back / forward'], ['Alt+Home', 'Home folder'], ['Ctrl+L', 'Edit location'], ['Ctrl+K', 'Quick open'], ['Ctrl+F', 'Filter this folder'], ['F5', 'Reload'],
     ['Ctrl+C / X / V', 'Copy / cut / paste'], ['Del / Shift+Del', 'Trash / delete permanently'], ['F2', 'Rename'], ['Ctrl+A / Ctrl+I', 'Select all / invert'], ['Ctrl+H', 'Show hidden files'],
-    ['Ctrl+Shift+N', 'New folder'], ['Alt+T / Alt+W', 'New tab / close tab'], ['F3', 'Find files'], ['Shift+F3', 'Find files (advanced)'], ['F9', 'Side pane'], ['Alt+Enter', 'Properties'], ['J / K', 'Next / previous file in a viewer'], ['Drag', 'Move (hold Ctrl to copy)']];
+    ['Ctrl+Shift+N', 'New folder'], ['Ctrl+Alt+N', 'New empty file'], ['Alt+T / Alt+W', 'New tab / close tab'], ['F3', 'Find files'], ['Shift+F3', 'Find files (advanced)'], ['F9', 'Side pane'], ['Alt+Enter', 'Properties'], ['Menu / Shift+F10', 'Context menu of the selection'], ['J / K', 'Next / previous file in a viewer'], ['Drag', 'Move (hold Ctrl to copy)']];
   return dialog('Keyboard Shortcuts', h('dl', {class: 'props'}, rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])), undefined, {outside: true});
 }
 const CREDITS = [
@@ -3114,16 +3130,17 @@ const CREDITS = [
   ['image', 'MIT / Apache-2.0', 'thumbnails and image handling'], ['pulldown-cmark', 'MIT', 'Markdown preview'],
   ['syntect, two-face', 'MIT / Apache-2.0', 'syntax colouring'], ['RustCrypto aes, cbc, pbkdf2, hmac, sha2', 'MIT / Apache-2.0', 'Encrypt / Decrypt'], ['age (rage)', 'MIT / Apache-2.0', 'Decrypt old .tar.age files'],
   ['rusqlite / SQLite', 'MIT / public domain', 'SQLite file previews'], ['zip, tar, flate2', 'MIT / Apache-2.0', 'archives'],
-  ['anydoc', 'MIT', 'document text fallback'],
-  ['libheif', 'LGPL-3.0', 'HEIC / HEIF photos (system package)'],
+  ['anydoc', 'MIT', 'document text fallback'], ['argon2', 'MIT / Apache-2.0', 'the optional built-in login'],
+  ['libheif', 'LGPL-3.0', 'HEIC / HEIF photos (system package)'], ['libwebp (cwebp)', 'BSD-3-Clause', 'turning a lossy WebP (system package)'],
   ['FFmpeg', 'LGPL-2.1+ / GPL', 'video posters and conversion (system package)'],
   ['LibreOffice', 'MPL-2.0', 'office previews (system package, optional)'],
-  ['unar', 'LGPL-2.1+', 'RAR / 7z (system package)'], ['ExifTool', 'Artistic / GPL', 'photo metadata (system package)']];
+  ['unar', 'LGPL-2.1+', 'RAR / 7z (system package)'], ['ExifTool', 'Artistic / GPL', 'photo metadata (system package)'],
+  ['Poppler (pdftotext)', 'GPL-2.0+', 'text inside PDFs for Find Files (Advanced) (system package, optional)']];
 const FEATURE_LABELS = {encrypt: 'Encrypt / Decrypt', webmacdown: 'Edit in WebMacDown', office: 'Office previews',
   anydoc: 'Document text fallback', unar: 'RAR / 7z archives', video: 'Video posters', heic: 'HEIC photos', exif: 'Photo metadata tools'};
 async function about() {
   const v = await api('GET', '/api/version'), fs = v.feature_status || {};
-  if (fs.webmacdown && fs.webmacdown.active && !wmd.exts) fs.webmacdown = {active: false, reason: 'WebMacDown does not answer on port 9561'};   // only the browser can tell
+  if (fs.webmacdown && fs.webmacdown.active && !wmd.exts) fs.webmacdown = {active: false, reason: 'WebMacDown does not answer on port ' + wmdPort};   // only the browser can tell (R479: the server's port)
   const rows = Object.keys(FEATURE_LABELS).filter(k => fs[k]).map(k => [FEATURE_LABELS[k], fs[k].active ? 'on' : 'off: ' + (fs[k].reason || 'not available')]);
   const dl = rows => h('dl', {class: 'props', style: 'text-align:left;margin:0'}, rows.flatMap(([k, a, b]) => [h('dt', {}, k), h('dd', {}, b ? a + ' · ' + b : a)]));
   return dialog('About', h('div', {style: 'max-width:420px'}, h('div', {style: 'font-size:56px;display:flex;justify-content:center'}, svg('folder')),
@@ -3136,14 +3153,17 @@ async function about() {
 
 // ----------------------------------------------------------------- upload
 const BATCH_BYTES = 16 * 1024 * 1024, UPLOAD_STALL = 60000;
-// Sized for a few hundred phone photos in one pick: batches go up several at
-// a time, a batch that fails is retried and then set aside without stopping
-// the rest, and the run ends with what happened to every file.
-const UPLOAD = {files: 100, start: 3, most: 6, retries: 2, retryMs: 1500, last: null, run: null};
+// Sized for a few hundred phone photos in one pick: five files go up at a time
+// over all uploads and the rest queue (R504), a file that fails is retried and
+// then set aside without stopping the rest, and the run ends with what happened
+// to every file.
+const UPLOAD = {files: 1, most: 5, busy: 0, queue: [], retries: 2, retryMs: 1500, last: null, runs: new Set(), part: 8 * 1024 * 1024, partTries: 12, partWaitMs: 30000};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function batchesOf(entries) {
   const out = []; let cur = [], size = 0;
   for (const e of entries) {
+    // A big file goes up alone, in parts (R502).
+    if (e.size > BATCH_BYTES) { out.push([e]); continue; }
     if (cur.length && (size + e.size > BATCH_BYTES || cur.length >= UPLOAD.files)) { out.push(cur); cur = []; size = 0; }
     cur.push(e); size += e.size;
   }
@@ -3153,15 +3173,96 @@ function batchesOf(entries) {
 async function uploadFiles(dest, list, emptyDirs) {
   if (!list.length && !(emptyDirs || []).length) return;
   if (!can(dest, 'write')) return toast('Uploading is not permitted in this folder', true);
-  if (UPLOAD.run) return toast('An upload is already running', true);
-  const run = UPLOAD.run = {dest, entries: list.map(f => ({file: f.file, rel: f.rel, size: f.file.size, state: 'waiting', note: ''})), cancelled: false, xhrs: new Set(), done: 0};
+  const run = {dest, entries: list.map(f => ({file: f.file, rel: f.rel, size: f.file.size, state: 'waiting', note: ''})), cancelled: false, xhrs: new Set()};
+  await uploadRun(run, run.entries, emptyDirs || []);
+}
+// Any number of runs go at once (R503), each with its own bar and Cancel.
+async function uploadRun(run, entries, emptyDirs) {
+  UPLOAD.runs.add(run); run.cancelled = false; run.meter = null;
   // Keep the screen awake where the browser allows it. Never waited for: a
   // browser that leaves the request unanswered must not hold up the upload.
   let lock = null, over = false;
   try { navigator.wakeLock.request('screen').then(l => { lock = l; if (over) l.release().catch(() => {}); }, () => {}); } catch (e) { /* not offered */ }
-  try { await uploadPass(run, run.entries, emptyDirs || [], 'error'); }
-  finally { over = true; if (lock) lock.release().catch(() => {}); }
+  try { await uploadPass(run, entries, emptyDirs, 'error'); }
+  finally { UPLOAD.runs.delete(run); uploadBar(run, null); over = true; if (lock) lock.release().catch(() => {}); }
   await uploadEnd(run);
+}
+// At most five at once, over every run; the next in the queue starts when one ends.
+function uploadSlot() {
+  if (UPLOAD.busy < UPLOAD.most) { UPLOAD.busy++; return Promise.resolve(); }
+  return new Promise(go => UPLOAD.queue.push(go));
+}
+function uploadSlotFree() {
+  const go = UPLOAD.queue.shift();
+  if (go) go(); else UPLOAD.busy--;
+}
+// `files`: the ones being sent now, as {name, sent, size} (R506).
+function uploadBar(run, text, pct, files = []) {
+  if (text === null) { if (run.bar) run.bar.parentNode.remove(); run.bar = null; }
+  else {
+    if (!run.bar) {
+      run.bar = h('div', {class: 'up'}, h('span', {class: 'up-t'}), h('progress', {class: 'up-p', max: '100', value: '0', 'aria-label': 'Upload progress'}), h('button', {class: 'btn up-x', type: 'button'}, 'Cancel'));
+      run.bar.querySelector('.up-x').addEventListener('click', () => { run.cancelled = true; for (const x of run.xhrs) x.abort(); });
+      run.rows = h('div', {class: 'upfs'}); $('#upbar').append(h('div', {}, run.bar, run.rows));
+    }
+    run.bar.querySelector('.up-t').textContent = text; run.bar.querySelector('.up-p').value = pct;
+    while (run.rows.children.length > files.length) run.rows.lastChild.remove();
+    files.forEach((f, i) => {
+      let row = run.rows.children[i];
+      if (!row) run.rows.append(row = h('div', {class: 'upf'}, h('span', {class: 'up-n'}), h('span', {class: 'up-s'}), h('progress', {max: '100', value: '0'})));
+      const [name, info, bar] = row.children, p = f.size ? Math.min(100, Math.floor(100 * f.sent / f.size)) : 0;
+      name.textContent = f.name; name.title = f.name; bar.value = p; bar.setAttribute('aria-label', 'Progress of ' + f.name);
+      info.textContent = f.size && f.sent >= f.size ? fmtSize(f.size) + ', storing…' : fmtSize(f.sent) + ' of ' + fmtSize(f.size) + ' (' + p + '%)';
+    });
+  }
+  $('#upbar').hidden = !$('#upbar').children.length;
+}
+// A big file, in parts: a part that fails is sent again, from what the server
+// has, so a dropped connection costs one part and not the whole file.
+// The upload's id is kept in the browser, so the same file picked again for the
+// same folder after a refresh goes on from what the server has (R505).
+const PARTS_KEY = 'pcmanfm-upload-parts';
+function partsKept(change) {
+  try {
+    const all = JSON.parse(localStorage.getItem(PARTS_KEY) || '{}'), old = Date.now() - 86400000;
+    for (const k of Object.keys(all)) if (all[k].at < old) delete all[k];
+    if (change) { change(all); localStorage.setItem(PARTS_KEY, JSON.stringify(all)); }
+    return all;
+  } catch (e) { return {}; }
+}
+function resumeFrom(run, e) {
+  const key = [run.dest, e.rel, e.size, e.file.lastModified].join('|');
+  const busy = id => [...UPLOAD.runs].some(r => r.entries.some(x => x.up && x.up.id === id));
+  const kept = partsKept()[key];
+  const up = kept && !busy(kept.id) ? {key, id: kept.id, sent: kept.sent || 0}
+    : {key, id: [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''), sent: 0};
+  if (up.sent >= e.size) up.sent = Math.max(0, e.size - 1);   // the server says what it really has
+  return up;
+}
+function keepParts(up) { partsKept(all => { all[up.key] = {id: up.id, sent: up.sent, at: Date.now()}; }); }
+function forgetParts(up) { partsKept(all => { if (all[up.key] && all[up.key].id === up.id) delete all[up.key]; }); }
+async function sendParts(run, e, onSent) {
+  if (!e.up) e.up = resumeFrom(run, e);
+  run.meter = null; onSent(e.up.sent);   // resumed bytes are not speed
+  for (let tries = 0; e.up.sent < e.size;) {
+    if (run.cancelled) { const err = new Error('cancelled'); err.status = 0; throw err; }
+    const from = e.up.sent, blob = e.file.slice(from, from + UPLOAD.part);
+    const q = new URLSearchParams({id: e.up.id, offset: from, size: e.size, path: run.dest});
+    try { e.up.sent = (await xhrUpload(blob, frac => onSent(from + frac * blob.size), x => { run.xhrs.add(x); return () => run.xhrs.delete(x); }, '/api/upload-part?' + q)).received; tries = 0; }
+    catch (err) {
+      if (run.cancelled) throw err;
+      if (err.status === 409 && err.data && Number.isInteger(err.data.received) && err.data.received <= e.size && ++tries <= UPLOAD.partTries) { e.up.sent = err.data.received; continue; }
+      if (err.status === 410 && ++tries <= 2) { e.up.sent = 0; continue; }
+      if (!(err.status === 0 || err.status >= 500) || err.status === 507 || ++tries > UPLOAD.partTries) throw err;
+      await sleep(Math.min(UPLOAD.partWaitMs, UPLOAD.retryMs * 2 ** (tries - 1)));
+    }
+    keepParts(e.up); onSent(e.up.sent);
+  }
+}
+function dropParts(e) {
+  if (!e.up) return;
+  forgetParts(e.up);
+  api('DELETE', '/api/upload-part?id=' + e.up.id).catch(() => {}); e.up = null;
 }
 // One pass over `entries`: every batch is sent, whatever happens to the others.
 async function uploadPass(run, entries, emptyDirs, mode) {
@@ -3171,21 +3272,37 @@ async function uploadPass(run, entries, emptyDirs, mode) {
   const paint = () => {
     const sent = run.entries.reduce((a, e) => a + (e.state === 'waiting' || e.state === 'sending' ? 0 : e.size), 0) + [...flying.values()].reduce((a, b) => a + b, 0);
     const settled = run.entries.filter(e => e.state !== 'waiting' && e.state !== 'sending').length;
-    $('#upbar').hidden = false;
-    $('#up-t').textContent = 'Uploading ' + total + ' file' + (total === 1 ? '' : 's') + ': ' + settled + ' done';
-    $('#up-p').value = Math.min(100, Math.floor(100 * sent / allBytes));
+    const queued = run.entries.filter(e => e.state === 'waiting').length;
+    const now = performance.now(), m = run.meter = run.meter || {at: now, sent, rate: 0};
+    if (now - m.at >= 1000) {   // a smoothed speed; never below zero when a lost part is sent again
+      const v = Math.max(0, (sent - m.sent) * 1000 / (now - m.at));
+      m.rate = m.rate ? m.rate * 0.8 + v * 0.2 : v; m.at = now; m.sent = sent;
+    }
+    const files = [...flying].flatMap(([b, n]) => b.map(e => ({name: e.rel, size: e.size, sent: Math.min(e.size, b.length === 1 ? n : n * e.size / (b.reduce((a, x) => a + x.size, 0) || 1))})));
+    const info = ' — ' + fmtSize(Math.min(sent, allBytes)) + ' of ' + fmtSize(allBytes) + (m.rate ? ', ' + fmtSize(Math.round(m.rate)) + '/s, ' + fmtDuration((allBytes - sent) / m.rate) + ' left' : '');
+    uploadBar(run, 'Uploading ' + total + ' file' + (total === 1 ? '' : 's') + ': ' + settled + ' done' + (queued ? ', ' + queued + ' queued' : '') + info, Math.min(100, Math.floor(100 * sent / allBytes)), files);
   };
   async function send(batch, first) {
-    const bytes = batch.reduce((a, e) => a + e.size, 0);
+    flying.set(batch, 0); paint();
+    const bytes = batch.reduce((a, e) => a + e.size, 0), big = batch.length === 1 && bytes > BATCH_BYTES;
+    if (big) {
+      try { await sendParts(run, batch[0], n => { flying.set(batch, n); paint(); }); }
+      catch (e) {
+        flying.delete(batch);
+        if (run.cancelled) { dropParts(batch[0]); return {error: 'cancelled', cancelled: true}; }
+        return {error: e.message};   // its parts stay: Retry Failed goes on from them
+      }
+    }
     for (let attempt = 0; ; attempt++) {
       const form = new FormData();
       form.append('path', run.dest); form.append('on_conflict', mode);
-      for (const e of batch) { form.append('files', e.file, e.file.name); form.append('paths', e.rel); form.append('mtimes', String(e.file.lastModified || '')); }
+      for (const e of batch) { if (big) form.append('staged', e.up.id + ':' + e.size); else form.append('files', e.file, e.file.name); form.append('paths', e.rel); form.append('mtimes', String(e.file.lastModified || '')); }
       if (first) for (const d of emptyDirs) form.append('empty_dirs', d);
-      try { return {data: await xhrUpload(form, frac => { flying.set(batch, frac * bytes); paint(); }, x => run.xhrs.add(x)), retried: attempt > 0}; }
+      try { const data = await xhrUpload(form, frac => { flying.set(batch, frac * bytes); paint(); }, x => { run.xhrs.add(x); return () => run.xhrs.delete(x); }); if (big) { forgetParts(batch[0].up); batch[0].up = null; } return {data, retried: attempt > 0}; }
       catch (e) {
         flying.delete(batch);
-        if (run.cancelled) return {error: 'cancelled', cancelled: true};
+        if (run.cancelled) { if (big) dropParts(batch[0]); return {error: 'cancelled', cancelled: true}; }
+        if (big && e.status === 410) { forgetParts(batch[0].up); batch[0].up = null; }
         if (e.status === 409 && e.data && e.data.conflicts) return {clash: e.data};
         // Worth another go only when the request itself failed: a refusal will be refused again.
         if (!(e.status === 0 || e.status >= 500) || attempt >= UPLOAD.retries) return {error: e.message, retried: attempt > 0};
@@ -3213,41 +3330,30 @@ async function uploadPass(run, entries, emptyDirs, mode) {
       e.note = got !== base ? 'saved as ' + got : '';
     }
   }
-  // Three at a time to start; one more after three clean batches, up to six,
-  // and half as many the moment a batch needs a retry or fails.
-  let next = 0, width = Math.min(UPLOAD.start, batches.length), live = 0, clean = 0;
-  const workers = [];
-  const worker = async () => {
-    while (!run.cancelled && next < batches.length) {
-      const n = next++, batch = batches[n];
+  paint();
+  await Promise.all(batches.map(async (batch, n) => {
+    await uploadSlot();
+    try {
+      if (run.cancelled) return;
       for (const e of batch) e.state = 'sending';
       paint();
-      const r = await send(batch, n === 0);
-      settle(batch, r); paint();
-      if (r.retried || r.error) { width = Math.max(1, Math.floor(width / 2)); clean = 0; }
-      else if (++clean >= 3 && width < UPLOAD.most) { width++; clean = 0; }
-      if (live > width) break;
-      while (live < width && next < batches.length) { live++; workers.push(worker()); }
-    }
-    live--;
-  };
-  for (; live < width; live++) workers.push(worker());
-  // A worker started by a worker must be waited for too.
-  while (workers.length) await Promise.all(workers.splice(0));
+      settle(batch, await send(batch, n === 0)); paint();
+    } finally { uploadSlotFree(); }
+  }));
   for (const e of entries) if (e.state === 'waiting' && run.cancelled) e.state = 'cancelled';
   if (clashes.length && !run.cancelled) {
     const names = clashes.flatMap(c => c.names), waiting = clashes.flatMap(c => c.batch);
-    $('#upbar').hidden = true;
+    uploadBar(run, null);
     const choice = await dialog('Files already exist', h('div', {style: 'max-width:420px'}, names.length + ' file' + (names.length > 1 ? 's' : '') + ' already exist in this folder:', h('div', {class: 'res'}, names.slice(0, 50).map(n => h('div', {}, n)))),
       [{label: 'Cancel', value: null}, {label: 'Skip', value: 'skip'}, {label: 'Keep Both', value: 'rename'}, can(run.dest, 'delete') ? {label: 'Replace', danger: true, value: 'replace'} : null].filter(Boolean));
     if (choice) await uploadPass(run, waiting, [], choice);
-    else for (const e of waiting) { e.state = 'failed'; e.note = 'not sent: the name is taken'; }
+    else for (const e of waiting) { e.state = 'failed'; e.note = 'not sent: the name is taken'; dropParts(e); }
   }
 }
 const UP_LABEL = {uploaded: 'uploaded', replaced: 'replaced (old one in the trash can)', renamed: 'kept both', skipped: 'skipped', failed: 'failed', cancelled: 'cancelled', waiting: 'not sent', sending: 'not sent'};
 async function uploadEnd(run) {
-  $('#upbar').hidden = true;
-  UPLOAD.run = null; UPLOAD.last = run;
+  uploadBar(run, null);
+  UPLOAD.last = run;
   const n = k => run.entries.filter(e => e.state === k).length, good = n('uploaded') + n('replaced') + n('renamed');
   if (tab().path === run.dest) await reload(); else status();
   if (good === run.entries.length && !n('replaced') && !n('renamed')) return toast(good ? good + ' file' + (good === 1 ? '' : 's') + ' uploaded' : 'Folders created');
@@ -3264,17 +3370,15 @@ async function uploadResult(run) {
     h('span', {class: 'sz', style: failed.includes(e) ? 'color:var(--bad)' : null}, UP_LABEL[e.state] + (e.note ? ': ' + e.note : '')))), rows.length > cut ? h('div', {}, h('small', {}, (rows.length - cut) + ' more files not listed')) : null);
   const again = await dialog('Upload result', box, [failed.length ? {label: 'Retry Failed (' + failed.length + ')', value: true} : null, {label: 'Close', primary: true}].filter(Boolean), {head});
   if (!again) return;
-  if (UPLOAD.run) return toast('An upload is already running', true);
-  UPLOAD.run = run; run.cancelled = false;
+  if (UPLOAD.runs.has(run)) return;
   for (const e of failed) { e.state = 'waiting'; e.note = ''; }
-  await uploadPass(run, failed, [], 'error');
-  await uploadEnd(run);
+  await uploadRun(run, failed, []);
 }
-function xhrUpload(form, onProgress, register) {
+function xhrUpload(form, onProgress, register, url = '/api/upload') {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
-    if (register) register(x);
-    x.open('POST', '/api/upload');
+    const release = register && register(x);
+    x.open('POST', url);
     x.setRequestHeader('Accept', 'application/json');
     // An upload has no fixed time limit, only a stall limit: a minute with no
     // bytes moving, or ten once everything is sent and the server is storing it.
@@ -3284,6 +3388,7 @@ function xhrUpload(form, onProgress, register) {
     x.upload.onload = () => arm(LONG_TIMEOUT);
     const done = () => {
       clearTimeout(stall);
+      if (release) release();
       if (stalled) { const err = new Error('The upload stalled: the server stopped answering. Check the connection and try again.'); err.status = 0; err.timeout = true; return reject(err); }
       let data = null;
       try { data = JSON.parse(x.responseText); } catch (e) { /* proxy error page */ }
@@ -3386,11 +3491,19 @@ view.addEventListener('mousedown', e => {
       const r = el.getBoundingClientRect(), l = r.left - r0.left + view.scrollLeft, t = r.top - r0.top + view.scrollTop;
       return {l, t, r: l + r.width, b: t + r.height, path: shown[+el.dataset.i].path};
     });
-    const sel = new Set(base);
+    lastBox = box;
+    // One selection update per frame: each mouse move restyled every item and rebuilt the status line.
+    if (!frame) frame = requestAnimationFrame(apply);
+  };
+  let lastBox = null, frame = 0;
+  const apply = () => {
+    frame = 0;
+    if (!lastBox || !rects) return;
+    const box = lastBox, sel = new Set(base);
     for (const c of rects) if (c.l < box.r && c.r > box.l && c.t < box.b && c.b > box.t) sel.add(c.path);
     tab().sel = sel; updateSel();
   };
-  const upH = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', upH); band.style.display = 'none'; if (moved) suppressClick = true; setTimeout(() => { suppressClick = false; }, 0); };
+  const upH = () => { if (frame) { cancelAnimationFrame(frame); apply(); } document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', upH); band.style.display = 'none'; if (moved) suppressClick = true; setTimeout(() => { suppressClick = false; }, 0); };
   document.addEventListener('mousemove', move); document.addEventListener('mouseup', upH);
 });
 
@@ -3411,6 +3524,10 @@ new ResizeObserver(() => {
 
 // drag and drop: move/copy inside the app, upload from the desktop
 let dragPaths = null;
+// dragover fires many times a second: what it asks of the dragged items is worked out once per drag.
+let dragSet = null, dragTrashable = null;
+const draggedSet = () => dragSet && dragSet.src === dragPaths ? dragSet.set : (dragSet = {src: dragPaths, set: new Set(dragPaths || [])}).set;
+const draggedTrashable = () => dragTrashable && dragTrashable.src === dragPaths ? dragTrashable.n : (dragTrashable = {src: dragPaths, n: trashable(dragPaths).length}).n;
 view.addEventListener('dragstart', e => {
   const hit = itemAt(e.target);
   if (!hit || !isReal(tab().path)) { e.preventDefault(); return; }
@@ -3422,13 +3539,16 @@ view.addEventListener('dragstart', e => {
 document.addEventListener('dragend', () => { dragPaths = null; clearDrop(); });
 // What of a drag may go to the trash can: not a folder root, and only where deleting is allowed.
 const trashable = paths => (paths || []).filter(p => !visibleRoots().some(r => r.path === p) && can(p, 'delete'));
-function clearDrop() { document.querySelectorAll('.drop').forEach(el => el.classList.remove('drop')); view.classList.remove('dropping'); }
+// Only the marked elements are touched: a query of the whole page on every dragover event cost a style pass each time.
+const dropMarked = new Set();
+function clearDrop() { for (const el of dropMarked) el.classList.remove('drop'); dropMarked.clear(); view.classList.remove('dropping'); }
+function markDrop(el) { el.classList.add('drop'); dropMarked.add(el); }
 function dropTarget(e) {
   const side = e.target.closest && e.target.closest('#sidelist .si');
   if (side && side.dataset.path === TRASH && dragPaths) return {el: side, path: TRASH, trash: true};
   if (side && isReal(side.dataset.path)) return {el: side, path: side.dataset.path};
   const hit = itemAt(e.target);
-  if (hit && hit.it.is_dir && !hit.it.trash && !(dragPaths || []).includes(hit.it.path)) return {el: hit.el, path: hit.it.path};
+  if (hit && hit.it.is_dir && !hit.it.trash && !draggedSet().has(hit.it.path)) return {el: hit.el, path: hit.it.path};
   if (view.contains(e.target) && isReal(tab().path)) return {el: null, path: tab().path};
   return null;
 }
@@ -3438,14 +3558,14 @@ document.addEventListener('dragover', e => {
   const tgt = dropTarget(e);
   clearDrop();
   if (tgt && tgt.trash) {
-    if (!trashable(dragPaths).length) { e.dataTransfer.dropEffect = 'none'; return; }
-    e.preventDefault(); e.dataTransfer.dropEffect = 'move'; tgt.el.classList.add('drop');
+    if (!draggedTrashable()) { e.dataTransfer.dropEffect = 'none'; return; }
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move'; markDrop(tgt.el);
     return;
   }
   if (!tgt || !can(tgt.path, 'write') || (dragPaths && !tgt.el && tgt.path === dirName(dragPaths[0]))) { e.dataTransfer.dropEffect = 'none'; if (external) e.preventDefault(); return; }
   e.preventDefault();
   e.dataTransfer.dropEffect = external || e.ctrlKey ? 'copy' : 'move';
-  if (tgt.el) tgt.el.classList.add('drop'); else view.classList.add('dropping');
+  if (tgt.el) markDrop(tgt.el); else view.classList.add('dropping');
 });
 document.addEventListener('drop', async e => {
   const tgt = dropTarget(e), paths = dragPaths;
@@ -3577,7 +3697,7 @@ async function checkBuild() {
 }
 $('#stale-go').addEventListener('click', () => location.reload());
 $('#op-x').addEventListener('click', () => { if (OP.run) OP.run.cancelled = true; });
-$('#up-x').addEventListener('click', () => { const run = UPLOAD.run; if (!run) return; run.cancelled = true; for (const x of run.xhrs) x.abort(); });
+addEventListener('beforeunload', e => { if (UPLOAD.runs.size) e.preventDefault(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkBuild(); });
 setInterval(checkBuild, 10 * 60 * 1000);
 $('#sidebtn').addEventListener('click', e => { e.stopPropagation(); toggleSide(); });

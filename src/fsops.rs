@@ -7,7 +7,7 @@
 
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Read, Write};
-use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -212,7 +212,7 @@ pub fn remove(dir: BorrowedFd, name: &OsStr) -> io::Result<()> {
     }
 }
 
-/// shutil.move: rename, and across disks copy then remove (copied beside the target as `<name>.partial` first, so a
+/// shutil.move: rename, and across disks copy then remove (copied beside the target under a random hidden name first, so a
 /// copy that fails midway leaves the source as it was and nothing at the target).
 pub fn move_item(src_dir: BorrowedFd, src_name: &OsStr, src_path: &Path, dst_dir: BorrowedFd, dst_name: &OsStr,
                  replace: bool) -> io::Result<()> {
@@ -225,8 +225,11 @@ pub fn move_item(src_dir: BorrowedFd, src_name: &OsStr, src_path: &Path, dst_dir
         Err(e) if e.raw_os_error() == Some(Errno::XDEV.raw_os_error()) => {}
         r => return r,
     }
-    let mut part = dst_name.to_os_string();
-    part.push(".partial");
+    // A random hidden name: a fixed `<name>.partial` collided with a user's own file of that name (which the clean-up
+    // below then deleted) and with a second move of the same name running at the same time.
+    let part = temp_name(MOVE_PREFIX);
+    // R499: noted before the first byte, so a crash leaves a trace the next start can clean up
+    let note = journal::begin(dst_dir, &part)?;
     let mut opts = CopyOptions { skip: &|_, _| false, left_out: 0 };
     let copied = copy_item(src_dir, src_name, src_path, dst_dir, &part, &mut opts).and_then(|_| {
         if replace {
@@ -237,9 +240,104 @@ pub fn move_item(src_dir: BorrowedFd, src_name: &OsStr, src_path: &Path, dst_dir
     });
     if let Err(e) = copied {
         let _ = remove(dst_dir, &part);
+        journal::end(note);
         return Err(e);
     }
+    journal::end(note);
     remove(src_dir, src_name)
+}
+
+/// The hidden name a move across disks copies under, beside its target.
+pub const MOVE_PREFIX: &str = ".pcmanfm-move-";
+
+/// R499: one small file per cross-disk copy in progress, holding the path of its partial copy. The partial name is
+/// ours and random and the source is untouched until the copy has its final name, so after a crash the partial is
+/// only ever a spare: removing it loses nothing.
+pub mod journal {
+    use super::*;
+    use std::os::unix::ffi::{OsStrExt, OsStringExt};
+    use std::path::PathBuf;
+    use std::sync::OnceLock;
+
+    static DIR: OnceLock<PathBuf> = OnceLock::new();
+
+    /// Set once at start-up; without it (unit tests of other parts) moves keep no journal.
+    pub fn init(dir: PathBuf) -> PathBuf {
+        DIR.get_or_init(|| dir).clone()
+    }
+
+    pub(super) fn begin(dst_dir: BorrowedFd, part: &OsStr) -> io::Result<Option<PathBuf>> {
+        match DIR.get() {
+            Some(dir) => record(dir, dst_dir, part).map(Some),
+            None => Ok(None),
+        }
+    }
+
+    pub fn record(dir: &Path, dst_dir: BorrowedFd, part: &OsStr) -> io::Result<PathBuf> {
+        std::fs::create_dir_all(dir)?;
+        let parent = std::fs::read_link(format!("/proc/self/fd/{}", dst_dir.as_raw_fd()))?;
+        let note = dir.join(part);
+        let mut f = std::fs::File::create(&note)?;
+        f.write_all(parent.join(part).as_os_str().as_bytes())?;
+        f.sync_all()?;
+        Ok(note)
+    }
+
+    pub(super) fn end(note: Option<PathBuf>) {
+        if let Some(n) = note {
+            let _ = std::fs::remove_file(n);
+        }
+    }
+
+    /// At start-up (no move is running): remove the partial copies the notes name. A note stays when its folder is
+    /// not there (an unmounted disk) or the removal fails, and is tried again at the next start.
+    pub fn recover(dir: &Path) -> usize {
+        let Ok(rd) = std::fs::read_dir(dir) else { return 0 };
+        let mut removed = 0;
+        for entry in rd.flatten() {
+            let name = entry.file_name();
+            let Ok(raw) = std::fs::read(entry.path()) else { continue };
+            let part = PathBuf::from(std::ffi::OsString::from_vec(raw));
+            // Only ever a name of ours, and the one this note was written for.
+            let ours = name.as_bytes().starts_with(MOVE_PREFIX.as_bytes()) && part.file_name() == Some(name.as_os_str());
+            let Some(parent) = part.parent().filter(|_| ours) else {
+                let _ = std::fs::remove_file(entry.path()); // unreadable or cut short: nothing it can safely name
+                continue;
+            };
+            let Ok(parent) = std::fs::File::open(parent) else { continue };
+            match remove(parent.as_fd(), &name) {
+                Ok(()) => removed += 1,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                Err(_) => continue,
+            }
+            let _ = std::fs::remove_file(entry.path());
+        }
+        removed
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn r499_start_up_removes_noted_partial_copies_and_nothing_else() {
+            let t = std::env::temp_dir().join(format!("pcm-r499-{}", std::process::id()));
+            let (notes, dst) = (t.join("notes"), t.join("dst"));
+            std::fs::create_dir_all(dst.join(".pcmanfm-move-abc/sub")).unwrap();
+            std::fs::write(dst.join(".pcmanfm-move-abc/sub/half"), "x").unwrap();
+            std::fs::write(dst.join(".pcmanfm-move-keep"), "no note names me").unwrap();
+            std::fs::write(dst.join("users.txt"), "keep").unwrap();
+            let d = std::fs::File::open(&dst).unwrap();
+            record(&notes, d.as_fd(), OsStr::new(".pcmanfm-move-abc")).unwrap();
+            // A note pointing at a name that is not ours is dropped, its target left alone.
+            std::fs::write(notes.join("evil"), dst.join("users.txt").as_os_str().as_bytes()).unwrap();
+            assert_eq!(recover(&notes), 1);
+            assert!(!dst.join(".pcmanfm-move-abc").exists());
+            assert!(dst.join(".pcmanfm-move-keep").exists() && dst.join("users.txt").exists());
+            assert_eq!(std::fs::read_dir(&notes).unwrap().count(), 0);
+            std::fs::remove_dir_all(&t).unwrap();
+        }
+    }
 }
 
 /// Write a whole file into the file that is there (its inode, so its hard links, owner and mode stay).
@@ -329,13 +427,14 @@ pub fn tree_bytes(dir: BorrowedFd, name: &OsStr, seconds: f64) -> u64 {
 }
 
 /// One entry met by `walk()`: the folder it is in (relative to the walk's root), its name, and its lstat.
-pub struct Walked {
-    pub rel: Vec<OsString>,
+pub struct Walked<'a> {
+    /// Borrowed from the folder being read: it was cloned for every entry (a Vec of names per file walked).
+    pub rel: &'a [OsString],
     pub name: OsString,
     pub st: Stat,
 }
 
-impl Walked {
+impl Walked<'_> {
     pub fn is_dir(&self) -> bool {
         file_type(&self.st) == FileType::Directory
     }
@@ -383,7 +482,7 @@ pub fn walk_noting(root: BorrowedFd, deadline: Instant, budget: &mut i64, hidden
             if *budget < 0 || Instant::now() > deadline {
                 return;
             }
-            let w = Walked { rel: rel.clone(), name, st };
+            let w = Walked { rel: &rel, name, st };
             each(&w);
             if w.is_dir() {
                 let mut next = rel.clone();
@@ -423,6 +522,36 @@ mod tests {
         use std::os::unix::fs::MetadataExt;
         assert!(std::fs::metadata(d.join("t")).unwrap().blocks() * 512 < 4 << 20);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_move_across_disks_leaves_a_users_partial_file_alone() {
+        // Needs two file systems: /dev/shm (tmpfs) and the build folder. Skipped where they are one.
+        let a = std::path::PathBuf::from("/dev/shm").join(temp_name("pcm-xdev-"));
+        let b = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join(temp_name("pcm-xdev-"));
+        if std::fs::create_dir(&a).is_err() {
+            return;
+        }
+        std::fs::create_dir_all(&b).unwrap();
+        use std::os::unix::fs::MetadataExt;
+        if std::fs::metadata(&a).unwrap().dev() != std::fs::metadata(&b).unwrap().dev() {
+            std::fs::write(a.join("f.txt"), "moved").unwrap();
+            std::fs::write(b.join("f.txt.partial"), "the user's own").unwrap();
+            let (from, to) = (open_own_dir(&a).unwrap(), open_own_dir(&b).unwrap());
+            move_item(from.as_fd(), OsStr::new("f.txt"), &a.join("f.txt"), to.as_fd(), OsStr::new("f.txt"), false).unwrap();
+            assert_eq!(std::fs::read_to_string(b.join("f.txt")).unwrap(), "moved");
+            assert_eq!(std::fs::read_to_string(b.join("f.txt.partial")).unwrap(), "the user's own");
+            assert!(!a.join("f.txt").exists());
+            // A move that fails (the name is taken) cleans up only its own partial copy.
+            std::fs::write(a.join("g.txt"), "x").unwrap();
+            std::fs::write(b.join("g.txt"), "theirs").unwrap();
+            std::fs::write(b.join("g.txt.partial"), "keep me").unwrap();
+            assert!(move_item(from.as_fd(), OsStr::new("g.txt"), &a.join("g.txt"), to.as_fd(), OsStr::new("g.txt"), false).is_err());
+            assert_eq!(std::fs::read_to_string(b.join("g.txt.partial")).unwrap(), "keep me");
+            assert_eq!(names(&to).unwrap().len(), 4, "no temporary copy is left behind");
+        }
+        let _ = std::fs::remove_dir_all(&a);
+        let _ = std::fs::remove_dir_all(&b);
     }
 
     #[test]
