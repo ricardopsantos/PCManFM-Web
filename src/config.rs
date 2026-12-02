@@ -9,7 +9,7 @@ use std::time::{Duration, Instant, SystemTime};
 use crate::security::names::DenyList;
 use crate::security::paths::realpath;
 
-pub const VERSION: &str = "2.0.1";
+pub const VERSION: &str = "2.0.2";
 /// The Python version whose behaviour this server follows (its API contract).
 pub const COMPAT_VERSION: &str = "0.21.0";
 pub const TRASH_DIR_NAME: &str = ".pcmanfm-web-trash";

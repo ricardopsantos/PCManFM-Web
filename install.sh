@@ -4,11 +4,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 here="$(pwd)"
 
-command -v cargo >/dev/null 2>&1 || { echo "error: cargo is required (https://rustup.rs, or Debian: apt install cargo)" >&2; exit 1; }
+command -v cargo >/dev/null 2>&1 || { echo "error: cargo is required (install Rust 1.89 or newer from https://rustup.rs)" >&2; exit 1; }
 rustv="$(rustc --version 2>/dev/null | awk '{print $2}')"
 IFS=. read -r rmaj rmin _ <<<"${rustv:-0.0.0}"
-if (( rmaj < 1 || (rmaj == 1 && rmin < 85) )); then
-  echo "error: Rust 1.85 or newer is required (edition 2024), found ${rustv:-none}. Debian 12's packaged cargo is too old: install from https://rustup.rs" >&2
+if (( rmaj < 1 || (rmaj == 1 && rmin < 89) )); then
+  echo "error: Rust 1.89 or newer is required (edition 2024 and the locked dependencies), found ${rustv:-none}. The cargo packaged by Debian is too old: install from https://rustup.rs" >&2
   exit 1
 fi
 

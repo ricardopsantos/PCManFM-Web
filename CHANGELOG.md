@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.2
+
+A fix for installing on Debian 13.
+
+### Fixed
+- The installer asks for Rust 1.89, which the locked dependencies need, and points to rustup.rs. It used to accept 1.85 and suggest `apt install cargo`, whose build then failed on Debian 13.
+
 ## 2.0.1
 
 - Uploads: several at once, five files at a time with the rest queued; a big file goes up in parts and goes on after a

@@ -84,7 +84,7 @@ The Docker image installs all of these tools. Build without LibreOffice (about 1
 
 ## Install
 
-One line (needs `git` and Rust's `cargo`, from https://rustup.rs or `apt install cargo`; installs into `~/PCManFM-Web`, change it with `PCMANFM_DIR`):
+One line (needs `git` and Rust 1.89 or newer with its `cargo`, from https://rustup.rs (the `cargo` packaged by Debian 13 is too old); installs into `~/PCManFM-Web`, change it with `PCMANFM_DIR`):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ricardopsantos/PCManFM-Web/main/bootstrap-install.sh | bash

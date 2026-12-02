@@ -76,7 +76,7 @@ class Page:
                 return msg["result"]
 
     def js(self, expr):
-        r = self.cmd("Runtime.evaluate", expression=expr, awaitPromise=True, returnByValue=True)
+        r = self.cmd("Runtime.evaluate", expression=expr, awaitPromise=True, returnByValue=True, userGesture=True)
         if "exceptionDetails" in r:
             raise RuntimeError(r["exceptionDetails"].get("exception", {}).get("description", str(r["exceptionDetails"])))
         return r["result"].get("value")
